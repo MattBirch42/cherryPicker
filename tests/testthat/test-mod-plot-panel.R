@@ -43,14 +43,6 @@ test_that("the counter shows selected rows out of rows shown", {
   })
 })
 
-test_that("the download writes the given rows", {
-  rows <- shiny::reactive(selected_rows(df, c(2, 4)))
-  shiny::testServer(mod_download_server, args = list(rows = rows), {
-    written <- utils::read.csv(output$download)
-    expect_equal(written$a, c(2, 4))
-  })
-})
-
 test_that("the compare view plots the data without the selected rows", {
   data <- shiny::reactiveVal(df)
   sel <- shiny::reactiveVal(c(1, 2))

@@ -4,13 +4,18 @@
 \alias{run_app}
 \title{Launch a cherryPicker app}
 \usage{
-run_app(tool = "picker", data = NULL)
+run_app(tool = "picker", data = NULL, local = interactive())
 }
 \arguments{
 \item{tool}{Which app to run. Currently only \code{"picker"}, the Cherry Picker
 scatter plot.}
 
 \item{data}{Optional dataset (data.frame, tibble, tsibble, etc.).}
+
+\item{local}{Whether the app runs on your own computer. Locally, selections
+can be exported straight to your R session and CSVs saved to a folder you
+choose. Defaults to \code{TRUE} in an interactive R session and \code{FALSE} when
+hosted.}
 }
 \value{
 A Shiny app object. It starts when printed, so calling \code{run_app()}
@@ -22,6 +27,23 @@ upload a CSV or Parquet file and offers filtering first; this is the mode
 used for hosted deployments (shinyapps.io, Posit Connect). With \code{data}, the
 app starts with that dataset.
 }
+\section{Exporting selections}{
+
+Selected rows can be exported while the app runs:
+\itemize{
+\item \strong{Export to R} (local only) asks for an optional comment, then adds the
+selection to a list called \code{cherry_picker_output_list} in your R session.
+Each export is one element of the list: \code{data} (the selected rows),
+\code{comment} (\code{NA} if none was given), \code{row_ids} (the rows' numbers in the
+original data) and \code{exported_at}. Exports add to an existing list, so
+earlier exports, even from earlier app runs, are kept.
+\item \strong{Export to CSV} suggests the file name \code{cherry_picker_selections.csv}.
+Locally, you choose a folder and the file is saved there; existing files
+are never overwritten. When hosted, the file is downloaded through the
+browser.
+}
+}
+
 \examples{
 \dontrun{
 # upload mode
@@ -29,5 +51,9 @@ run_app()
 
 # with your own data
 run_app("picker", data = mtcars)
+
+# after exporting to R and closing the app
+cherry_picker_output_list[[1]]$data
+cherry_picker_output_list[[1]]$comment
 }
 }

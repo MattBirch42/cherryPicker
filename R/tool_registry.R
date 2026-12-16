@@ -12,14 +12,17 @@
 #'
 #' @param id Short name, used with `run_app(tool = id)`.
 #' @param title Title shown at the top of the app.
-#' @param ui `function(id)` returning `list(sidebar = <tags>, main = <tags>)`.
-#'   The shell places `sidebar` under the data and filter controls, and `main`
-#'   above the footer.
-#' @param server `function(id, data)`, run as a Shiny module. `data` is a list
-#'   of reactives: `data$raw()` is the full dataset as loaded and
+#' @param ui `function(id, options)` returning
+#'   `list(sidebar = <tags>, main = <tags>)`. The shell places `sidebar` under
+#'   the data and filter controls, and `main` above the footer.
+#' @param server `function(id, data, options)`, run as a Shiny module. `data`
+#'   is a list of reactives: `data$raw()` is the full dataset as loaded and
 #'   `data$filtered()` the dataset after the user's filters. Both carry the
 #'   hidden `ROW_ID` column. `data$raw` fires once per load, so tools can
 #'   reset state when a new dataset arrives.
+#'
+#' Both functions receive the same `options` (see `app_options()`), saying
+#' whether the app runs locally and where exports to R go.
 #' @return An object of class `cherry_tool`.
 #' @noRd
 new_tool <- function(id, title, ui, server) {

@@ -9,8 +9,10 @@ The first app, **Cherry Picker**, lets you pick out individual points on a scatt
 
 - **Scatter plot with marginal histograms**: choose any two columns; points are drawn with WebGL, so larger datasets stay responsive.
 - **Point selection**: click or lasso points to select them. A counter shows how much of the data is selected.
+- **Selected rows table**: the full rows of the current selection appear under the plot as you pick them.
 - **Compare**: view the plot without the selected points.
-- **Export**: download the selected rows as CSV.
+- **Export to R**: add the selected rows, with an optional comment, to `cherry_picker_output_list` in your R session. Each export becomes a new element of the list (local use only).
+- **Export to CSV**: save the selected rows to a folder you choose (or download them, when the app is hosted).
 - **File support**: upload `.csv` or `.parquet` files, or pass a data frame, tibble or tsibble from R.
 - **Filtering**: optional filters for every column (date ranges, numeric sliders, value lists), with a "filter first?" prompt for large uploads.
 - **Date detection**: text columns holding dates (including Excel serial dates) are converted automatically.
@@ -36,6 +38,20 @@ cherry_picker(mtcars)
 
 # or start in upload mode, as used for hosted deployments
 run_app()
+```
+
+Every "Export to R" adds an element to `cherry_picker_output_list`:
+
+```r
+picks <- cherry_picker_output_list
+
+picks[[1]]$data         # the selected rows, all columns
+picks[[1]]$comment      # the comment typed when exporting (NA if none)
+picks[[1]]$row_ids      # the rows' numbers in the original data
+picks[[1]]$exported_at  # when it was exported
+
+# comments of all exports
+sapply(picks, `[[`, "comment")
 ```
 
 ---

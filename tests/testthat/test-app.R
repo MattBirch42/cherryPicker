@@ -13,6 +13,8 @@ lasso <- function(session, ids) {
 
 counter_text <- function(output) as.character(output[["tool-counter-counter"]]$html)
 
+local_options <- function(env = new.env()) app_options(local = TRUE, export_env = env)
+
 test_that("launchers return Shiny apps and reject unknown tools", {
   expect_s3_class(run_app(), "shiny.appobj")
   expect_s3_class(run_app("picker", data = mtcars), "shiny.appobj")
@@ -21,31 +23,56 @@ test_that("launchers return Shiny apps and reject unknown tools", {
   expect_identical(get_tool(picker_tool())$id, "picker")
 })
 
-test_that("the page has no duplicate input ids in either mode", {
+test_that("the page has no duplicate input ids in any mode", {
   for (preloaded in c(FALSE, TRUE)) {
-    html <- as.character(app_ui(picker_tool(), preloaded = preloaded))
-    ids <- regmatches(html, gregexpr('id="[^"]+"', html))[[1]]
-    expect_equal(ids[duplicated(ids)], character(0))
+    for (local in c(FALSE, TRUE)) {
+      html <- as.character(app_ui(picker_tool(), preloaded, app_options(local = local)))
+      ids <- regmatches(html, gregexpr('id="[^"]+"', html))[[1]]
+      expect_equal(ids[duplicated(ids)], character(0))
+    }
   }
 })
 
-test_that("upload, select, filter, download and re-upload work together", {
+test_that("Export to R is offered only when running locally", {
+  local <- as.character(app_ui(picker_tool(), options = local_options()))
+  expect_match(local, 'id="tool-export_r-open"')
+  expect_match(local, 'id="tool-export_csv-open"')
+
+  hosted <- as.character(app_ui(picker_tool(), options = app_options(local = FALSE)))
+  expect_no_match(hosted, "tool-export_r-open")
+  expect_match(hosted, 'id="tool-export_csv-open"')
+})
+
+test_that("upload, select, filter, export and re-upload work together", {
   first <- write_csv(data.frame(a = 1:10, b = 11:20))
   second <- write_csv(data.frame(a = 101:105, b = 1:5))
+  env <- new.env()
+  folder <- withr::local_tempdir()
 
-  shiny::testServer(app_server(picker_tool()), {
+  shiny::testServer(app_server(picker_tool(), options = local_options(env)), {
     session$setInputs(`data-header` = TRUE, `data-file` = list(name = "first.csv", datapath = first))
     session$setInputs(`tool-vars-x` = "a", `tool-vars-y` = "b")
     expect_match(output[["tool-scatter-plot"]], "scattergl")
 
     lasso(session, c(2, 8))
     expect_match(counter_text(output), "Selected: 2 / 10")
+    expect_match(output[["tool-table-table"]], ">\\s*18\\s*</td>")
 
-    # filtering hides row 8, so it no longer counts or downloads
+    # export to R, twice, with comments
+    session$setInputs(`tool-export_r-open` = 1)
+    session$setInputs(`tool-export_r-comment` = "two points", `tool-export_r-confirm` = 1)
+
+    # filtering hides row 8, so it is no longer counted or exported
     session$setInputs(`filter-open` = 1)
     session$setInputs(`filter-filter_a` = c(1, 5), `filter-apply` = 1)
     expect_match(counter_text(output), "Selected: 1 / 5")
-    expect_equal(utils::read.csv(output[["tool-download-download"]])$a, 2)
+    session$setInputs(`tool-export_r-open` = 2)
+    session$setInputs(`tool-export_r-comment` = "after filter", `tool-export_r-confirm` = 2)
+
+    # export to CSV
+    session$setInputs(`tool-export_csv-open` = 1)
+    session$setInputs(`tool-export_csv-folder` = folder, `tool-export_csv-file_name` = "x.csv",
+                      `tool-export_csv-save` = 1)
 
     # clearing filters brings row 8 back, still selected
     session$setInputs(`filter-clear` = 1)
@@ -59,6 +86,15 @@ test_that("upload, select, filter, download and re-upload work together", {
     session$setInputs(`tool-clear` = 1)
     expect_match(counter_text(output), "Selected: 0 / 5")
   })
+
+  out <- env[[EXPORT_OBJECT_NAME]]
+  expect_length(out, 2)
+  expect_equal(out[[1]]$data, data.frame(a = c(2L, 8L), b = c(12L, 18L), row.names = c(2L, 8L)))
+  expect_equal(out[[1]]$comment, "two points")
+  expect_equal(out[[2]]$row_ids, 2)
+  expect_equal(out[[2]]$comment, "after filter")
+
+  expect_equal(utils::read.csv(file.path(folder, "x.csv"))$a, 2)
 })
 
 test_that("preloaded mode shows the data straight away", {

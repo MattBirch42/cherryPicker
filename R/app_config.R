@@ -13,3 +13,13 @@ LARGE_DATA_ROWS <- 20000
 SELECTION_WARN_PCT <- c(green = 1, orange = 5)
 
 GITHUB_URL <- "github.com/MattBirch42/cherryPicker"
+
+# Name of the list that "Export to R" adds selections to, in the R session.
+EXPORT_OBJECT_NAME <- "cherry_picker_output_list"
+
+# File name suggested by "Export to CSV".
+CSV_DEFAULT_NAME <- "cherry_picker_selections.csv"
+
+# Most rows shown in the selected-rows table under the plot. Exports always
+# include every selected row.
+SELECTED_TABLE_MAX_ROWS <- 500

@@ -15,12 +15,16 @@ A Shiny app object. It starts when printed, so calling
 }
 \description{
 Explore a dataset you already have in R with the Cherry Picker app: choose
-two columns, click or lasso points on the scatter plot to select them,
-then download the selected rows.
+two columns, click or lasso points on the scatter plot to select them, see
+their full rows in a table, and export them to your R session or to CSV.
+See \code{\link[=run_app]{run_app()}} for details of the exports.
 }
 \examples{
 \dontrun{
 cherry_picker(mtcars)
+
+# after exporting to R and closing the app
+cherry_picker_output_list
 }
 }
 \seealso{

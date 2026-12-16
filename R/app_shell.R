@@ -9,18 +9,30 @@
 #' @param tool A `cherry_tool` (see `new_tool()`).
 #' @param data Optional data frame. If given, the app starts with it and does
 #'   not offer uploads.
+#' @param options App options, see `app_options()`.
 #' @return A Shiny app object.
 #' @noRd
-build_app <- function(tool, data = NULL) {
+build_app <- function(tool, data = NULL, options = app_options()) {
   shiny::shinyApp(
-    ui = app_ui(tool, preloaded = !is.null(data)),
-    server = app_server(tool, preloaded_data = data)
+    ui = app_ui(tool, preloaded = !is.null(data), options = options),
+    server = app_server(tool, preloaded_data = data, options = options)
   )
 }
 
+#' Options passed to every tool
+#'
+#' @param local `TRUE` when the app runs on the user's own computer, in their
+#'   R session. Enables exporting to R and saving CSVs straight into a folder.
+#'   `FALSE` when hosted; CSVs are then downloaded through the browser.
+#' @param export_env Environment that "Export to R" writes to.
 #' @noRd
-app_ui <- function(tool, preloaded = FALSE) {
-  tool_ui <- tool$ui("tool")
+app_options <- function(local = interactive(), export_env = if (local) globalenv()) {
+  list(local = local, export_env = export_env)
+}
+
+#' @noRd
+app_ui <- function(tool, preloaded = FALSE, options = app_options()) {
+  tool_ui <- tool$ui("tool", options)
   shiny::fluidPage(
     theme = shinythemes::shinytheme("flatly"),
     shiny::tags$head(shiny::includeCSS(app_file("www", "cherrypicker.css"))),
@@ -40,11 +52,11 @@ app_ui <- function(tool, preloaded = FALSE) {
 }
 
 #' @noRd
-app_server <- function(tool, preloaded_data = NULL) {
+app_server <- function(tool, preloaded_data = NULL, options = app_options()) {
   function(input, output, session) {
     raw <- mod_data_source_server("data", preloaded_data)
     filtered <- mod_filter_server("filter", raw, warn_large = is.null(preloaded_data))
-    tool$server("tool", list(raw = raw, filtered = filtered))
+    tool$server("tool", list(raw = raw, filtered = filtered), options)
   }
 }
 
