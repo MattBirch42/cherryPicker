@@ -1,35 +1,36 @@
 Package: cherryPicker
 Type: Package
-Title: Interactive Data Filtering and Point Selection with Shiny and Plotly
-Version: 0.1.0
-Authors@R: 
-    person("Matt", "Birch", 
-           email = "your_email@example.com", 
+Title: Interactive Data Exploration and Point Selection with Shiny and Plotly
+Version: 0.2.0
+Authors@R:
+    person("Matt", "Birch",
+           email = "your_email@example.com",
            role = c("aut", "cre"))
-Description: This wil eventually be a package full of cool data tools. 
-    Right now it is really all about the Cherry Picker app. It provides 
-    an interactive Shiny application for exploring datasets. Users can 
-    upload or preload CSV/Parquet files, filter data through a 
-    dynamic UI, highlight and remove points on scatterplots with Plotly, 
-    and download selected subsets. Includes modular server/UI components 
-    for embedding Cherry Picker inside other Shiny apps.
+Description: A collection of interactive Shiny apps for exploring datasets.
+    The first, Cherry Picker, shows a scatter plot with marginal histograms
+    where users can click or lasso points to select them, view the data
+    without them, and download the selected rows. Data can be uploaded as
+    CSV or Parquet files, or passed in directly from R, and filtered through
+    a dynamic interface before plotting.
 License: MIT + file LICENSE
+URL: https://github.com/MattBirch42/cherryPicker
+BugReports: https://github.com/MattBirch42/cherryPicker/issues
 Encoding: UTF-8
-LazyData: true
-Remotes: github::MattBirch42/cherryPicker
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
-Imports: 
+Imports:
     shiny,
     shinythemes,
     plotly,
-    dplyr,
+    stats,
     utils,
     tools,
     arrow,
     magrittr,
     lubridate
 Suggests:
-    testthat,
-    roxygen2,
-    devtools
+    testthat (>= 3.0.0),
+    withr,
+    jsonlite,
+    tibble
+Config/testthat/edition: 3

@@ -1,0 +1,9 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.vscode$
+^[.]?air[.]toml$
+^app\.R$
+^rsconnect$
+^\.RData$
+^\.Rhistory$
+^cherryPicker_hex\.png$

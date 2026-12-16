@@ -9,13 +9,17 @@
 !*.qmd
 !app.R
 !www/**
- 
+!inst/**
+!tests/**
+
 # ---- Keep project meta files ----
 !README.md
 !LICENSE
 !DESCRIPTION
 !NAMESPACE
 !man/**
+!.Rbuildignore
+!.gitignore
 
 # ---- Ignore RStudio project junk ----
 .Rproj.user
