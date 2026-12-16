@@ -17,7 +17,9 @@ cherry_picker_server <- function(preloaded_data = NULL) {
     uploaded_data  <- shiny::reactiveVal(NULL)
     filtered_data  <- shiny::reactiveVal(NULL)
     filter_mode    <- shiny::reactiveVal(FALSE)
-    
+    # selected .row_uid values; only valid for the current upload
+    highlight_ids  <- shiny::reactiveVal(c())
+
     # ====== File upload ======
     shiny::observeEvent(input$file, {
       if (is.null(preloaded_data)) {
@@ -33,8 +35,10 @@ cherry_picker_server <- function(preloaded_data = NULL) {
         }
         df$.row_uid <- seq_len(nrow(df))
         df <- detect_and_convert_dates(df, session)
+        # row ids restart at 1 for every file, so old selections would land on unrelated rows
+        highlight_ids(c())
         uploaded_data(df)
-        
+
         if (nrow(df) > 20000) {
           shiny::showModal(
             shiny::modalDialog(
@@ -46,7 +50,7 @@ cherry_picker_server <- function(preloaded_data = NULL) {
               ),
               footer = shiny::tagList(
                 shiny::actionButton("proceed_no_filter", "Proceed without filtering"),
-                shiny::actionButton("do_filter", "Filter data")
+                shiny::actionButton("do_filter_large", "Filter data")
               ),
               easyClose = FALSE
             )
@@ -64,7 +68,9 @@ cherry_picker_server <- function(preloaded_data = NULL) {
       filtered_data(uploaded_data())
     })
     
-    shiny::observeEvent(input$do_filter, {
+    # three buttons open the filter dialog: upload-mode sidebar, preloaded-mode
+    # sidebar, and the large-data warning. Each needs its own input ID.
+    open_filter_modal <- function() {
       shiny::removeModal()
       filter_mode(TRUE)
       df <- uploaded_data()
@@ -90,7 +96,10 @@ cherry_picker_server <- function(preloaded_data = NULL) {
       output$filter_ui <- shiny::renderUI({
         build_filter_ui(df)
       })
-    })
+    }
+    shiny::observeEvent(input$do_filter, open_filter_modal())
+    shiny::observeEvent(input$do_filter_preloaded, open_filter_modal())
+    shiny::observeEvent(input$do_filter_large, open_filter_modal())
     
     shiny::observeEvent(input$apply_filters, {
       shiny::removeModal()
@@ -105,10 +114,12 @@ cherry_picker_server <- function(preloaded_data = NULL) {
       filtered_data(uploaded_data())
     })
     
-    shiny::observeEvent(input$clear_filters, {
+    clear_filters <- function() {
       filter_mode(FALSE)
       filtered_data(uploaded_data())
-    })
+    }
+    shiny::observeEvent(input$clear_filters, clear_filters())
+    shiny::observeEvent(input$clear_filters_preloaded, clear_filters())
     
     shiny::observe({
       if (!is.null(preloaded_data)) {
@@ -140,8 +151,6 @@ cherry_picker_server <- function(preloaded_data = NULL) {
     })
     
     # ====== Selections ======
-    highlight_ids <- shiny::reactiveVal(c())
-    
     output$scatter <- plotly::renderPlotly({
       shiny::req(input$xvar, input$yvar)
       make_marginal_scatter(raw_data(), input$xvar, input$yvar, highlight_ids())
@@ -200,7 +209,8 @@ cherry_picker_server <- function(preloaded_data = NULL) {
     output$selection_counter <- shiny::renderUI({
       df <- raw_data()
       total <- nrow(df)
-      selected <- length(highlight_ids())
+      # count only selected rows still present after filtering, to match the plot and download
+      selected <- length(intersect(highlight_ids(), df$.row_uid))
       pct <- if (total > 0) (selected / total) * 100 else 0
       
       color <- if (pct < 1) {

@@ -23,14 +23,17 @@ detect_and_convert_dates <- function(df, session = NULL) {
         for (fmt in fmt_candidates) {
           parsed <- suppressWarnings(lubridate::parse_date_time(sample_vals, orders = fmt))
           if (sum(!is.na(parsed)) >= 5) {
-            parsed_full <- suppressWarnings(lubridate::parse_date_time(vec, orders = fmt))
+            # convert to Date before the Excel fallback, so Excel serials (days)
+            # are not written into a date-time vector and misread as seconds
+            parsed_full <- as.Date(suppressWarnings(lubridate::parse_date_time(vec, orders = fmt)))
             # Excel fallback if NA remain
             if (any(is.na(parsed_full))) {
               nums <- suppressWarnings(as.numeric(vec))
               excel_dates <- as.Date(nums, origin = "1899-12-30")
-              parsed_full[is.na(parsed_full) & !is.na(excel_dates)] <- excel_dates[is.na(parsed_full) & !is.na(excel_dates)]
+              fill <- is.na(parsed_full) & !is.na(excel_dates)
+              parsed_full[fill] <- excel_dates[fill]
             }
-            df[[col]] <- as.Date(parsed_full)
+            df[[col]] <- parsed_full
             break
           }
         }

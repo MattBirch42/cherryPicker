@@ -36,8 +36,8 @@ cherry_picker_ui <- function() {
         shiny::conditionalPanel(
           condition = "output.preloadedMode == true",
           shiny::helpText("Using preloaded dataset"),
-          shiny::actionButton("do_filter", shiny::HTML("Optional:<br>Filter Data")),
-          shiny::actionButton("clear_filters", shiny::HTML("Optional:<br>Clear Filters"))
+          shiny::actionButton("do_filter_preloaded", shiny::HTML("Optional:<br>Filter Data")),
+          shiny::actionButton("clear_filters_preloaded", shiny::HTML("Optional:<br>Clear Filters"))
         ),
         # --- Selection counter always shown on main tab ---
         shiny::div(
