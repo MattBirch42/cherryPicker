@@ -24,20 +24,28 @@ mod_var_select_ui <- function(id, labels = default_axis_labels(), choices = NULL
 
 #' @param roles The variable roles, matching `names(labels)` in the UI.
 #' @param data Optional reactive data frame. When given, the choices follow
-#'   its columns and reset to the first columns whenever it changes.
+#'   its columns. They are only updated when the columns change (for example
+#'   a new upload), not when rows are filtered or removed, and the user's
+#'   choices are kept where those columns still exist.
 #' @return A reactive returning a named list of chosen column names, one per
 #'   role (for example `list(x = "mpg", y = "wt")`).
 #' @noRd
 mod_var_select_server <- function(id, roles = names(default_axis_labels()), data = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
     if (!is.null(data)) {
+      shown_columns <- NULL
       shiny::observe({
         df <- data()
         shiny::req(df)
         choices <- user_columns(df)
+        if (identical(choices, shown_columns)) return()
+        shown_columns <<- choices
         for (i in seq_along(roles)) {
           if (length(choices) >= i) {
-            shiny::updateSelectInput(session, roles[i], choices = choices, selected = choices[i])
+            current <- shiny::isolate(input[[roles[i]]])
+            keep <- !is.null(current) && current %in% choices
+            shiny::updateSelectInput(session, roles[i], choices = choices,
+                                     selected = if (keep) current else choices[i])
           }
         }
       })

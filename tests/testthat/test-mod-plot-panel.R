@@ -14,6 +14,41 @@ test_that("the variable picker returns one value per role", {
   })
 })
 
+test_that("the variable picker only resets when the columns change", {
+  updates <- list()
+  testthat::local_mocked_bindings(
+    updateSelectInput = function(session, inputId, choices = NULL, selected = NULL, ...) {
+      updates[[length(updates) + 1]] <<- list(id = inputId, choices = choices, selected = selected)
+    },
+    .package = "shiny"
+  )
+  data <- shiny::reactiveVal(df)
+  shiny::testServer(mod_var_select_server, args = list(data = data), {
+    session$flushReact()
+    expect_length(updates, 2)
+    expect_equal(updates[[2]]$selected, "b")
+
+    # the user picks columns, then rows change: no update
+    session$setInputs(x = "c", y = "a")
+    data(df[1:2, ])
+    session$flushReact()
+    expect_length(updates, 2)
+
+    # new columns that include the user's choices: those are kept
+    data(prepare_data(data.frame(a = 1, c = 2, d = 3)))
+    session$flushReact()
+    expect_length(updates, 4)
+    expect_equal(updates[[3]]$selected, "c")
+    expect_equal(updates[[4]]$choices, c("a", "c", "d"))
+
+    # new columns without them: back to the first columns
+    data(prepare_data(data.frame(p = 1, q = 2)))
+    session$flushReact()
+    expect_equal(updates[[5]]$selected, "p")
+    expect_equal(updates[[6]]$selected, "q")
+  })
+})
+
 test_that("the variable picker UI preselects the first columns when given choices", {
   html <- as.character(mod_var_select_ui("v", choices = c("a", "b", "c")))
   expect_match(html, '<option value="a" selected>')

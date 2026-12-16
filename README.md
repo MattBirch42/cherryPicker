@@ -11,6 +11,7 @@ The first app, **Cherry Picker**, lets you pick out individual points on a scatt
 - **Point selection**: click or lasso points to select them. A counter shows how much of the data is selected.
 - **Selected rows table**: the full rows of the current selection appear under the plot as you pick them.
 - **Compare**: view the plot without the selected points.
+- **Remove and restore**: hide the selected points from the session (plot, table, counter and exports), remove more as you go, and bring them all back with "Restore Original Data".
 - **Export to R**: add the selected rows, with an optional comment, to `cherry_picker_output_list` in your R session. Each export becomes a new element of the list (local use only).
 - **Export to CSV**: save the selected rows to a folder you choose (or download them, when the app is hosted).
 - **File support**: upload `.csv` or `.parquet` files, or pass a data frame, tibble or tsibble from R.

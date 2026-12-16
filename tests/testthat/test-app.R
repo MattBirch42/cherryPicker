@@ -78,7 +78,22 @@ test_that("upload, select, filter, export and re-upload work together", {
     session$setInputs(`filter-clear` = 1)
     expect_match(counter_text(output), "Selected: 2 / 10")
 
-    # a new file starts with no selection
+    # removing hides the selected rows from everything and clears the selection
+    session$setInputs(`tool-remove-remove` = 1)
+    expect_match(counter_text(output), "Selected: 0 / 8")
+
+    lasso(session, c(1, 8))   # row 8 is gone, so only row 1 counts
+    expect_match(counter_text(output), "Selected: 1 / 8")
+    session$setInputs(`tool-remove-remove` = 2)
+    expect_match(counter_text(output), "Selected: 0 / 7")
+
+    # restoring brings every removed row back
+    session$setInputs(`tool-remove-restore` = 1)
+    expect_match(counter_text(output), "Selected: 0 / 10")
+
+    # a new file starts with no selection and nothing removed
+    lasso(session, 4)
+    session$setInputs(`tool-remove-remove` = 3)
     session$setInputs(`data-file` = list(name = "second.csv", datapath = second))
     expect_match(counter_text(output), "Selected: 0 / 5")
 
