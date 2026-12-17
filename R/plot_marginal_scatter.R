@@ -43,10 +43,10 @@ make_marginal_scatter <- function(df, xvar, yvar, highlight_ids = NULL,
     which_layout = "merge"
   ) %>% plotly::layout(
     showlegend = FALSE,
-    dragmode = "lasso",
+    dragmode = "select",  # box select by default; lasso is in the toolbar
     xaxis = visible_axis(xvar),
     yaxis2 = visible_axis(yvar)
-  ) %>% plotly::config(modeBarButtonsToAdd = c("lasso2d", "select2d"))
+  ) %>% plotly::config(modeBarButtonsToAdd = c("select2d", "lasso2d"))
 
   p$x$source <- source
   p <- plotly::event_register(p, "plotly_click")

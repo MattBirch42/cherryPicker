@@ -7,6 +7,12 @@ test_that("the plot carries its source and registered selection events", {
   expect_true(all(c("plotly_click", "plotly_selected") %in% p$x$shinyEvents))
 })
 
+test_that("box select is the default drag mode, with lasso available", {
+  built <- plotly::plotly_build(make_marginal_scatter(df, "x", "y"))$x
+  expect_equal(built$layout$dragmode, "select")
+  expect_equal(built$config$modeBarButtonsToAdd[1:2], c("select2d", "lasso2d"))
+})
+
 test_that("selected rows are drawn as an extra red trace", {
   count_red <- function(p) {
     built <- plotly::plotly_build(p)$x$data
