@@ -134,7 +134,8 @@ point_info <- function(row_id, details, vars) {
       class = "impute-value",
       shiny::tags$strong(d$variable[i]),
       shiny::div(sprintf("original %s, imputed %s",
-                         format_value(d$original[i]), format_value(d$imputed[i]))),
+                         detail_label(d$original[i], d$original_label[i]),
+                         detail_label(d$imputed[i], d$imputed_label[i]))),
       shiny::div(class = if (d$fallback[i]) "text-warning" else "text-muted",
                  shiny::tags$small(d$note[i]))
     )

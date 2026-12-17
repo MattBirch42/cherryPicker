@@ -29,8 +29,8 @@
 #'
 #' @section Imputation tab:
 #' Rows removed on the Picker tab can be filled in with new values. Choose
-#' numeric variables and a method (mean, median, grouped mean or median,
-#' linear regression, linear interpolation, last value carried forward, next
+#' variables and a method (mean, median, grouped mean or median, most common
+#' value, linear regression, linear interpolation, last value carried forward, next
 #' value carried back, or a random draw), then "Impute". Each variable has
 #' one method; values are learned from the kept rows only and follow later
 #' removals and filters. The tab shows how close each imputation came to the
@@ -40,6 +40,10 @@
 #' `<variable>_imputed` flag column per imputed variable, `imputations`,
 #' `accuracy`, `row_ids`, `comment`, `exported_at`, `context`); "Export to
 #' CSV" suggests `cherry_picker_imputed.csv`.
+#'
+#' @section Sessions:
+#' "Save Session" downloads the filters, removed rows and imputations as a
+#' JSON file; "Load Session" restores them for the same data later.
 #'
 #' @section Statistics tab:
 #' Choose numeric columns and statistics (counts, mean, median, quartiles,

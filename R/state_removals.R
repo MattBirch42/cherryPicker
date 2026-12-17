@@ -14,6 +14,7 @@
 #'   - `undo()`: bring back the last batch; returns its ids
 #'   - `restore()`: bring back everything; returns the ids
 #'   - `reset()`: forget all removals, e.g. for a new dataset
+#'   - `load(batches)`: replace all removals with a list of batches
 #'   - `apply(data)`: reactive returning `data()` without the removed rows
 #' @noRd
 new_removals <- function() {
@@ -43,6 +44,8 @@ new_removals <- function() {
       invisible(ids)
     },
     reset = function() batches(list()),
+    # replace all removals, e.g. from a saved session
+    load = function(new) batches(Filter(length, lapply(new, clean_ids))),
     apply = function(data) {
       shiny::reactive({
         shiny::req(data())

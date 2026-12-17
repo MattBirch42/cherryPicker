@@ -1,6 +1,7 @@
 #' Imputation controls module
 #'
-#' Choose variables and a method, with the method's settings (grouping
+#' Choose variables (any column; text columns need a method that copies
+#' values) and a method, with the method's settings (grouping
 #' columns, predictors, a column to order by, a seed), then "Impute" adds a
 #' recipe for each chosen variable, replacing any it already had: one method
 #' per variable.
@@ -19,7 +20,7 @@ mod_impute_controls_ui <- function(id) {
                           options = list(plugins = list("remove_button")))
   }
   shiny::tagList(
-    mod_var_multi_select_ui(ns("vars"), "Variables to impute (numeric)"),
+    mod_var_multi_select_ui(ns("vars"), "Variables to impute"),
     shiny::selectInput(ns("method"), "Method", choices = impute_method_choices(), width = "100%"),
     shiny::uiOutput(ns("method_help")),
     shiny::conditionalPanel(needing(c("groups", "groups_optional")), ns = ns,
@@ -41,7 +42,7 @@ mod_impute_controls_ui <- function(id) {
 #' @noRd
 mod_impute_controls_server <- function(id, data, imputations, removed) {
   shiny::moduleServer(id, function(input, output, session) {
-    vars <- mod_var_multi_select_server("vars", data, columns = numeric_columns, n_default = 0)
+    vars <- mod_var_multi_select_server("vars", data, columns = imputable_columns, n_default = 0)
 
     output$method_help <- shiny::renderUI({
       shiny::req(input$method)
@@ -72,10 +73,10 @@ mod_impute_controls_server <- function(id, data, imputations, removed) {
         return(shiny::showNotification("Choose at least one variable to impute.", type = "warning"))
       }
       recipes <- tryCatch(
-        lapply(chosen, function(v) new_recipe(
+        check_recipe_types(lapply(chosen, function(v) new_recipe(
           v, input$method, groups = input$groups, predictors = input$predictors,
           order = input$order, seed = input$seed
-        )),
+        )), data()),
         error = notify_error
       )
       if (is.null(recipes)) return()

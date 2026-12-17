@@ -1,10 +1,10 @@
 Package: cherryPicker
 Type: Package
 Title: Interactive Data Exploration and Point Selection with Shiny and Plotly
-Version: 0.5.0
+Version: 0.6.0
 Authors@R:
     person("Matt", "Birch",
-           email = "your_email@example.com",
+           email = "mattbirch000@gmail.com",
            role = c("aut", "cre"))
 Description: A collection of interactive Shiny apps for exploring datasets.
     The first, Cherry Picker, shows a scatter plot with marginal histograms
@@ -31,11 +31,11 @@ Imports:
     tools,
     magrittr,
     lubridate,
+    jsonlite,
     withr
 Suggests:
     arrow,
     testthat (>= 3.0.0),
-    jsonlite,
     tibble,
     rstudioapi,
     tcltk,

@@ -30,9 +30,10 @@ mod_filter_ui <- function(id, compact = FALSE) {
 #' @param data Reactive returning the full dataset (from the data source).
 #' @param warn_large When `TRUE`, datasets over `LARGE_DATA_ROWS` rows get a
 #'   prompt to filter before anything is shown.
-#' @return A list of reactives: `data`, the filtered data frame (`NULL` until
+#' @return A list: reactives `data`, the filtered data frame (`NULL` until
 #'   the user has data to show), and `applied`, the filters currently
-#'   removing rows, keyed by column (see `active_filters()`).
+#'   removing rows, keyed by column (see `active_filters()`); and
+#'   `set(values)`, which applies filter values without the dialog.
 #' @noRd
 mod_filter_server <- function(id, data, warn_large = TRUE) {
   shiny::moduleServer(id, function(input, output, session) {
@@ -119,7 +120,13 @@ mod_filter_server <- function(id, data, warn_large = TRUE) {
 
     list(
       data = shiny::reactive(filtered()),
-      applied = shiny::reactive(applied())
+      applied = shiny::reactive(applied()),
+      # apply filter values directly, e.g. from a saved session
+      set = function(values) {
+        df <- shiny::isolate(data())
+        filtered(apply_filters(df, values))
+        applied(active_filters(df, values))
+      }
     )
   })
 }

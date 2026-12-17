@@ -183,3 +183,124 @@ test_that("removing, imputing and the Statistics tab work together", {
     expect_no_match(output$`stats-table-table`, "With imputation")
   })
 })
+
+test_that("imputation changes can be undone", {
+  shiny::testServer(function(input, output, session) {
+    imputations <- new_imputations()
+  }, {
+    expect_false(imputations$can_undo())
+    imputations$set(list(new_recipe("x", "mean")))
+    imputations$set(list(new_recipe("x", "median"), new_recipe("y", "mean")))
+    imputations$remove("y")
+    # no change: nothing to undo
+    imputations$remove("not there")
+    imputations$undo()
+    expect_equal(names(imputations$recipes()), c("x", "y"))
+    expect_equal(imputations$recipes()$x$method, "median")
+    imputations$undo()
+    expect_equal(imputations$recipes()$x$method, "mean")
+    imputations$clear()
+    imputations$undo()
+    expect_equal(names(imputations$recipes()), "x")
+    imputations$undo()
+    expect_length(imputations$recipes(), 0)
+    expect_false(imputations$can_undo())
+    expect_false(imputations$undo())
+
+    imputations$set(list(new_recipe("x", "mean")))
+    imputations$reset(list(new_recipe("y", "median")))
+    expect_equal(names(imputations$recipes()), "y")
+    expect_false(imputations$can_undo())
+  })
+})
+
+test_that("the summary offers undo and shows warnings", {
+  imputations <- NULL
+  shiny::testServer(function(input, output, session) {
+    imputations <<- new_imputations()
+    removed <- shiny::reactiveVal(c(2, 5))
+    data <- shiny::reactive(df)
+    mod_impute_summary_server("s", imputations$result(data, removed), imputations, removed)
+  }, {
+    expect_null(output$`s-undo`$html)
+    imputations$set(list(new_recipe("x", "regression", predictors = "y"),
+                         new_recipe("y", "mean")))
+    session$flushReact()
+    expect_match(as.character(output$`s-undo`$html), "Undo last imputation change")
+    expect_match(as.character(output$`s-summary`$html), "uses the original values of y")
+    session$setInputs(`s-undo_link` = 1)
+    expect_length(imputations$recipes(), 0)
+  })
+})
+
+test_that("text columns show their values in the summary and box", {
+  d <- prepare_data(data.frame(x = 1:6, colour = c("red", "red", "blue", "red", "blue", "green"),
+                               stringsAsFactors = FALSE))
+  res <- impute_data(d, c(3, 6), list(new_recipe("colour", "mode")))
+  html <- as.character(summary_table(imputation_accuracy(res), "rm"))
+  expect_match(html, "<th>Matched</th>")
+  expect_match(html, "<td>0%</td>")
+  shown <- display_details(res$details)$data
+  expect_equal(shown$Original, c("blue", "green"))
+  expect_equal(shown$Imputed, c("red", "red"))
+  expect_match(as.character(point_info(3, res$details, "colour")), "original blue, imputed red")
+})
+
+test_that("the controls refuse numeric-only methods for text columns", {
+  imputations <- NULL
+  notes <- character(0)
+  local_mocked_bindings(
+    showNotification = function(ui, ...) notes <<- c(notes, as.character(ui)),
+    .package = "shiny"
+  )
+  shiny::testServer(function(input, output, session) {
+    imputations <<- new_imputations()
+    mod_impute_controls_server("c", shiny::reactive(df), imputations, shiny::reactive(2))
+  }, {
+    session$setInputs(`c-vars-vars` = "g", `c-method` = "mean", `c-apply` = 1)
+    expect_match(notes[1], "needs a numeric column")
+    expect_length(imputations$recipes(), 0)
+    session$setInputs(`c-method` = "mode", `c-apply` = 2)
+    expect_equal(imputations$recipes()$g$method, "mode")
+  })
+})
+
+test_that("a saved session restores filters, removals and imputations in the app", {
+  data <- data.frame(t = 1:10, x = c(2, 4, 6, 8, 10, 12, 14, 16, 18, 100))
+  shiny::testServer(three_tabs(data), {
+    session$setInputs(`picker-vars-x` = "t", `picker-vars-y` = "x")
+    select_points(session, c(9, 10))
+    session$setInputs(`picker-remove-remove` = 1)
+    data$imputations$set(list(new_recipe("x", "mean")))
+    filter_ui <- NULL
+    session$flushReact()
+    saved <- output$`session-save`
+    expect_match(paste(readLines(saved), collapse = "\n"), '"cherry_picker_session": 1')
+
+    # start over, then load the file
+    session$setInputs(`picker-remove-restore` = 1)
+    data$imputations$clear()
+    expect_length(data$removals$removed(), 0)
+
+    session$setInputs(`session-open` = 1)
+    session$setInputs(`session-file` = list(datapath = saved, name = "s.json"))
+    expect_equal(data$removals$removed(), c(9, 10))
+    expect_equal(names(data$imputations$recipes()), "x")
+    expect_equal(nrow(data$imputed()$details), 2)
+  })
+})
+
+test_that("a session for other data is refused, leaving everything as it was", {
+  errors <- character(0)
+  local_mocked_bindings(notify_error = function(e) {
+    errors <<- c(errors, conditionMessage(e))
+    NULL
+  })
+  path <- withr::local_tempfile(fileext = ".json")
+  writeLines(session_to_json(session_state(prepare_data(data.frame(a = 1:3)), "other")), path)
+  shiny::testServer(three_tabs(data.frame(t = 1:10, x = 1:10)), {
+    session$setInputs(`session-file` = list(datapath = path, name = "s.json"))
+    expect_match(errors[1], "'other' with 3 rows")
+    expect_length(data$removals$removed(), 0)
+  })
+})

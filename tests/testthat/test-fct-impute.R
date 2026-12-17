@@ -238,3 +238,86 @@ test_that("the imputation plot has grey and blue points and stacked bars, withou
   # plotly's own hover labels are off on every trace (repeated per point)
   for (t in built$data[unlist(IMPUTE_TRACES) + 1]) expect_true(all(t$hoverinfo == "none"))
 })
+
+test_that("every method stays fast with tens of thousands of removed rows", {
+  skip_on_cran()
+  set.seed(1)
+  n <- 100000
+  big <- prepare_data(data.frame(
+    t = seq_len(n), g = sample(letters, n, replace = TRUE),
+    x = rnorm(n), y = rnorm(n), stringsAsFactors = FALSE
+  ))
+  removed <- sample(n, 50000)
+  for (m in impute_methods()) {
+    recipe <- new_recipe("x", m$id, groups = "g", predictors = "y", order = "t", seed = 1)
+    took <- system.time(res <- impute_data(big, removed, list(recipe)))[["elapsed"]]
+    expect_equal(nrow(res$details), 50000)
+    # about 0.1 to 1.5 seconds each on a laptop; the limit leaves room for slow machines
+    expect_lt(took, 3, label = paste(m$label, "seconds"))
+  }
+})
+
+test_that("text, factor, logical and date columns can be imputed by copying methods", {
+  d <- prepare_data(data.frame(
+    t = 1:8,
+    g = c("a", "a", "a", "b", "b", "b", "b", "a"),
+    colour = c("red", "red", "blue", "green", "green", "blue", "green", "red"),
+    size = factor(c("S", "M", "M", "L", "L", "M", "L", "S"), levels = c("S", "M", "L")),
+    ok = c(TRUE, TRUE, FALSE, TRUE, FALSE, FALSE, FALSE, TRUE),
+    day = as.Date("2024-01-01") + c(0, 1, 1, 3, 4, 5, 5, 5),
+    stringsAsFactors = FALSE
+  ))
+  removed <- c(2, 6)
+
+  res <- impute_data(d, removed, list(
+    new_recipe("colour", "mode"),
+    new_recipe("size", "mode", groups = "g"),
+    new_recipe("ok", "locf", order = "t"),
+    new_recipe("day", "nocb", order = "t")
+  ))
+  out <- res$data
+  # types are kept
+  expect_type(out$colour, "character")
+  expect_equal(levels(out$size), c("S", "M", "L"))
+  expect_type(out$ok, "logical")
+  expect_s3_class(out$day, "Date")
+  # most common kept colour: red and green tie on 2 each; sorted first wins
+  expect_equal(out$colour[c(2, 6)], c("green", "green"))
+  # most common size within the group (a: S, M, S -> S; b: L, L, L -> L)
+  expect_equal(as.character(out$size[c(2, 6)]), c("S", "L"))
+  expect_equal(out$ok[c(2, 6)], c(TRUE, FALSE))      # from rows 1 and 5
+  expect_equal(out$day[c(2, 6)], as.Date(c("2024-01-02", "2024-01-06")))  # rows 3 and 7
+
+  det <- res$details[res$details$variable == "colour", ]
+  expect_equal(det$original_label, c("red", "blue"))
+  expect_equal(det$imputed_label, c("green", "green"))
+  expect_true(all(is.na(det$imputed)))
+
+  acc <- imputation_accuracy(res)
+  expect_equal(acc$matched[acc$variable == "colour"], 0)
+  # both removed sizes were "M": S and L are both wrong
+  expect_equal(acc$matched[acc$variable == "size"], 0)
+  expect_true(is.na(acc$mae[acc$variable == "colour"]))
+
+  # random draws copy text too, and the mode works for numbers
+  hd <- impute_data(d, removed, list(new_recipe("colour", "hot_deck", seed = 2)))
+  expect_true(all(hd$data$colour[removed] %in% d$colour[-removed]))
+  num <- impute_data(prepare_data(data.frame(x = c(1L, 2L, 2L, 3L, 9L))), 5,
+                     list(new_recipe("x", "mode")))
+  expect_identical(num$data$x[5], 2L)
+
+  # numeric-only methods are refused for text, and skipped if forced
+  expect_error(check_recipe_types(list(new_recipe("colour", "mean")), d), "needs a numeric column")
+  expect_silent(check_recipe_types(list(new_recipe("colour", "mode")), d))
+  expect_length(impute_data(d, removed, list(new_recipe("colour", "mean")))$recipes, 0)
+})
+
+test_that("a regression on an imputed predictor is flagged", {
+  recipes <- list(x = new_recipe("x", "regression", predictors = c("y", "t")),
+                  y = new_recipe("y", "mean"))
+  expect_match(recipe_warnings(recipes), "regression for x uses the original values of y, which is also imputed")
+  expect_length(recipe_warnings(recipes["x"]), 0)
+  both <- list(x = new_recipe("x", "regression", predictors = c("y", "t")),
+               y = new_recipe("y", "mean"), t = new_recipe("t", "mean"))
+  expect_match(recipe_warnings(both), "y, t, which are also imputed")
+})

@@ -1,3 +1,26 @@
+# cherryPicker 0.6.0
+
+## New features
+
+* Save and load sessions. "Save Session" downloads the filters, removed
+  rows (batch by batch) and imputations as a JSON file; "Load Session"
+  restores them, after checking the file was saved for the same data.
+* Text, factor, true/false and date columns can now be imputed, by the new
+  "Most common value" method (optionally within groups), a random draw, or
+  a carried value. Their accuracy is shown as the share matched.
+* "Undo last imputation change" on the Imputation tab.
+* A warning when a regression uses a predictor that is itself imputed (it
+  uses that predictor's original values).
+
+## Improvements
+
+* Imputation is much faster: methods work on all removed rows at once, so
+  50,000 removed rows take well under a second for most methods.
+
+## Other
+
+* Maintainer email filled in.
+
 # cherryPicker 0.5.0
 
 ## New features

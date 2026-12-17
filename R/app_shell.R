@@ -85,6 +85,7 @@ app_ui <- function(tools, preloaded = FALSE, options = app_options()) {
       shiny::sidebarPanel(
         mod_data_source_ui("data", preloaded = preloaded),
         mod_filter_ui("filter", compact = preloaded),
+        mod_session_ui("session"),
         sidebar
       ),
       shiny::mainPanel(
@@ -112,8 +113,10 @@ app_server <- function(tools, preloaded_data = NULL, options = app_options(), da
     # nothing removed or imputed
     shiny::observeEvent(source$data(), {
       removals$reset()
-      imputations$clear()
+      imputations$reset()
     })
+
+    mod_session_server("session", source$data, source$name, filter, removals, imputations)
 
     data <- list(
       raw = source$data,

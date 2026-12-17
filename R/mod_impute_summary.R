@@ -2,8 +2,10 @@
 #'
 #' One row per imputed variable: its method, how many values were imputed,
 #' how close they came to the original values (mean absolute error and
-#' bias) and how many fell back to a simpler method, with a link to remove
-#' each and one to clear them all. Below, a table of the imputed values.
+#' bias; for text columns, the share matched) and how many fell back to a
+#' simpler method, with a link to remove each, one to clear them all and one
+#' to undo the last change. Warnings flag recipes that may surprise (see
+#' `recipe_warnings()`). Below, a table of the imputed values.
 #'
 #' @param id Module id.
 #' @noRd
@@ -11,6 +13,7 @@ mod_impute_summary_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::uiOutput(ns("summary")),
+    shiny::uiOutput(ns("undo")),
     shiny::uiOutput(ns("values_heading")),
     shiny::div(style = "overflow-x: auto; max-height: 300px; overflow-y: auto;",
                shiny::tableOutput(ns("values")))
@@ -38,18 +41,29 @@ mod_impute_summary_server <- function(id, result, imputations, removed) {
         return(shiny::tagList(shiny::helpText(intro),
                               shiny::helpText("No imputations yet: choose variables and a method, then Impute.")))
       }
+      warnings <- recipe_warnings(res$recipes)
       shiny::tagList(
         shiny::helpText(intro),
         shiny::div(
           style = "overflow-x: auto;",
           summary_table(imputation_accuracy(res), ns("remove"))
         ),
+        lapply(warnings, function(w) {
+          shiny::p(class = "text-warning", shiny::icon("triangle-exclamation"), w)
+        }),
         shiny::actionLink(ns("clear"), "Clear all imputations", icon = shiny::icon("trash"))
       )
     })
 
+    output$undo <- shiny::renderUI({
+      if (imputations$can_undo()) {
+        shiny::actionLink(ns("undo_link"), "Undo last imputation change", icon = shiny::icon("rotate-left"))
+      }
+    })
+
     shiny::observeEvent(input$remove, imputations$remove(input$remove))
     shiny::observeEvent(input$clear, imputations$clear())
+    shiny::observeEvent(input$undo_link, imputations$undo())
 
     shown_values <- shiny::reactive(display_details(result()$details))
     output$values_heading <- shiny::renderUI({
@@ -77,7 +91,11 @@ mod_impute_summary_server <- function(id, result, imputations, removed) {
 #' @param remove_input Input id that a remove link sets to its variable.
 #' @noRd
 summary_table <- function(accuracy, remove_input) {
-  header <- c("Variable", "Method", "Imputed", "Mean abs. error", "Bias", "Fallbacks", "")
+  blank_na <- function(x) if (is.na(x)) "" else format_value(x)
+  # "Matched" (share imputed exactly right) applies to text columns only
+  text_vars <- any(!is.na(accuracy$matched))
+  header <- c("Variable", "Method", "Imputed", "Mean abs. error", "Bias",
+              if (text_vars) "Matched", "Fallbacks", "")
   rows <- lapply(seq_len(nrow(accuracy)), function(i) {
     a <- accuracy[i, ]
     remove <- shiny::tags$a(
@@ -88,7 +106,8 @@ summary_table <- function(accuracy, remove_input) {
     )
     shiny::tags$tr(
       shiny::tags$td(a$variable), shiny::tags$td(a$method), shiny::tags$td(a$imputed),
-      shiny::tags$td(format_value(a$mae)), shiny::tags$td(format_value(a$bias)),
+      shiny::tags$td(blank_na(a$mae)), shiny::tags$td(blank_na(a$bias)),
+      if (text_vars) shiny::tags$td(if (is.na(a$matched)) "" else sprintf("%.0f%%", 100 * a$matched)),
       shiny::tags$td(class = if (a$fallbacks > 0) "text-warning", a$fallbacks),
       shiny::tags$td(remove)
     )
@@ -108,8 +127,8 @@ display_details <- function(details, max_rows = SELECTED_TABLE_MAX_ROWS) {
     data = data.frame(
       Row = as.integer(shown$row_id),
       Variable = shown$variable,
-      Original = vapply(shown$original, format_value, character(1)),
-      Imputed = vapply(shown$imputed, format_value, character(1)),
+      Original = detail_label(shown$original, shown$original_label),
+      Imputed = detail_label(shown$imputed, shown$imputed_label),
       How = shown$note,
       stringsAsFactors = FALSE
     ),
