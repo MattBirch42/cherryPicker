@@ -4,7 +4,32 @@
 #' Add row ids to a selection
 #' @noRd
 add_to_selection <- function(current, ids) {
-  union(current, ids)
+  as_selection(union(current, clean_ids(ids)))
+}
+
+#' Remove row ids from a selection
+#' @noRd
+remove_from_selection <- function(current, ids) {
+  as_selection(setdiff(current, clean_ids(ids)))
+}
+
+#' Select unselected ids and deselect selected ones (for clicks)
+#' @noRd
+toggle_selection <- function(current, ids) {
+  ids <- clean_ids(ids)
+  as_selection(c(setdiff(current, ids), setdiff(ids, current)))
+}
+
+#' Drop missing ids, which plot events can contain
+#' @noRd
+clean_ids <- function(ids) {
+  ids[!is.na(ids)]
+}
+
+#' Empty selections are NULL
+#' @noRd
+as_selection <- function(ids) {
+  if (length(ids) == 0) NULL else ids
 }
 
 #' Rows of `df` whose id is in `ids`

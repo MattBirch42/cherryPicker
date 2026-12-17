@@ -14,12 +14,14 @@
 
 # ---- Keep project meta files ----
 !README.md
+!NEWS.md
 !LICENSE
 !DESCRIPTION
 !NAMESPACE
 !man/**
 !.Rbuildignore
 !.gitignore
+!.github/**
 
 # ---- Ignore RStudio project junk ----
 .Rproj.user

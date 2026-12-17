@@ -2,16 +2,27 @@
 # that uses them.
 
 # Name of the hidden column that gives every row a stable id. Selections,
-# highlighting and downloads all refer to rows by this id.
+# highlighting and exports all refer to rows by this id. A user column with
+# this name is renamed (see prepare_data()).
 ROW_ID <- ".row_uid"
 
 # Uploads with more rows than this get a "filter first?" prompt.
 LARGE_DATA_ROWS <- 20000
 
+# Text columns with more distinct values than this get a "contains" search
+# filter instead of a list of every value.
+FILTER_MAX_CHOICES <- 500
+
+# Plain numbers in a date column are read as Excel serial dates only inside
+# this range (1 = 1899-12-31, 100000 = 2173-10-14). Larger numbers, such as
+# ids, stop the column from being converted.
+EXCEL_SERIAL_RANGE <- c(1, 100000)
+
 # Selection counter colours: below `green` percent of rows selected the
 # counter is green, below `orange` it is orange, otherwise red.
 SELECTION_WARN_PCT <- c(green = 1, orange = 5)
 
+COPYRIGHT <- "\u00a9 2025 Matt Birch"
 GITHUB_URL <- "github.com/MattBirch42/cherryPicker"
 
 # Name of the list that "Export to R" adds selections to, in the R session.

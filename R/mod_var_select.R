@@ -37,7 +37,7 @@ mod_var_select_server <- function(id, roles = names(default_axis_labels()), data
       shiny::observe({
         df <- data()
         shiny::req(df)
-        choices <- user_columns(df)
+        choices <- plot_columns(df)
         if (identical(choices, shown_columns)) return()
         shown_columns <<- choices
         for (i in seq_along(roles)) {

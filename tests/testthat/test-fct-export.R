@@ -7,15 +7,26 @@ test_that("export data keeps every column and row name, but not the row id", {
   expect_equal(rownames(out), c("Mazda RX4", "Datsun 710"))
 })
 
-test_that("export entries hold data, comment, row ids and time", {
-  e <- new_export_entry(picked, "  outliers  ", time = as.POSIXct("2026-01-01", tz = "UTC"))
-  expect_named(e, c("data", "comment", "row_ids", "exported_at"))
+test_that("export entries hold data, comment, row ids, time and context", {
+  ctx <- export_context("mtcars", list(x = "mpg", y = "wt"), list(cyl = c(4, 6)), 3)
+  e <- new_export_entry(picked, "  outliers  ", context = ctx,
+                        time = as.POSIXct("2026-01-01", tz = "UTC"))
+  expect_named(e, c("data", "comment", "row_ids", "exported_at", "context"))
   expect_equal(e$comment, "outliers")
   expect_equal(e$row_ids, c(1, 3))
   expect_equal(nrow(e$data), 2)
+  expect_equal(e$context$dataset, "mtcars")
+  expect_equal(e$context$variables, list(x = "mpg", y = "wt"))
+  expect_equal(e$context$rows_removed, 3)
 
   expect_true(is.na(new_export_entry(picked, "   ")$comment))
   expect_true(is.na(new_export_entry(picked, NULL)$comment))
+})
+
+test_that("context records text searches readably and copes with no dataset name", {
+  ctx <- export_context(filters = list(id = text_search("abc")))
+  expect_equal(ctx$filters$id, "contains: abc")
+  expect_true(is.na(ctx$dataset))
 })
 
 test_that("exports are appended to the list, which is created on first use", {
@@ -69,6 +80,32 @@ test_that("display rows are capped and show dates as text", {
   expect_equal(nrow(v$data), 3)
   expect_equal(v$data$d, c("2024-01-01", "2024-01-02", "2024-01-03"))
   expect_false(ROW_ID %in% names(v$data))
+})
+
+test_that("display rows show nested columns as text", {
+  nested <- prepare_data(data.frame(a = 1:2))
+  nested$l <- list(1:3, "x")
+  expect_equal(display_rows(nested)$data$l, c("1, 2, 3", "x"))
+})
+
+test_that("the folder picker uses RStudio, then Windows, then Tk", {
+  skip_if_not_installed("rstudioapi")
+  calls <- character(0)
+  local_mocked_bindings(rstudio_dialog_available = function() TRUE)
+  testthat::local_mocked_bindings(
+    selectDirectory = function(path) { calls <<- c(calls, "rstudio"); "C:/picked" },
+    .package = "rstudioapi"
+  )
+  expect_equal(choose_folder("C:/start"), "C:/picked")
+  expect_equal(calls, "rstudio")
+  expect_true(folder_dialog_available())
+})
+
+test_that("a cancelled folder picker returns NULL", {
+  skip_if_not_installed("rstudioapi")
+  local_mocked_bindings(rstudio_dialog_available = function() TRUE)
+  testthat::local_mocked_bindings(selectDirectory = function(path) NULL, .package = "rstudioapi")
+  expect_null(choose_folder())
 })
 
 test_that("row counts read naturally", {

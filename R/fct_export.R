@@ -8,7 +8,8 @@
 #     data        = <data frame of the selected rows>,
 #     comment     = <the user's comment, or NA>,
 #     row_ids     = <row numbers of those rows in the original data>,
-#     exported_at = <time of export>
+#     exported_at = <time of export>,
+#     context     = <what the user was looking at; see export_context()>
 #   )
 
 #' Selected rows without the hidden row id column
@@ -21,15 +22,38 @@ export_data <- function(rows) {
 #'
 #' @param rows Selected rows, including the `ROW_ID` column.
 #' @param comment Optional comment. Blank comments are stored as `NA`.
+#' @param context Optional list from `export_context()`.
 #' @param time Time of export.
 #' @noRd
-new_export_entry <- function(rows, comment = "", time = Sys.time()) {
+new_export_entry <- function(rows, comment = "", context = NULL, time = Sys.time()) {
   comment <- trimws(if (is.null(comment)) "" else comment)
   list(
     data = export_data(rows),
     comment = if (nzchar(comment)) comment else NA_character_,
     row_ids = rows[[ROW_ID]],
-    exported_at = time
+    exported_at = time,
+    context = context
+  )
+}
+
+#' What the user was looking at when exporting
+#'
+#' @param dataset Dataset name: the uploaded file's name, or the name of the
+#'   data passed in from R.
+#' @param variables Named list of the plotted columns, e.g. `list(x =, y =)`.
+#' @param filters Named list of the filters that were removing rows, keyed by
+#'   column (see `active_filters()`).
+#' @param rows_removed Number of rows removed from the session.
+#' @noRd
+export_context <- function(dataset = NULL, variables = list(), filters = list(),
+                           rows_removed = 0) {
+  list(
+    dataset = if (is.null(dataset)) NA_character_ else dataset,
+    variables = variables,
+    filters = lapply(filters, function(v) {
+      if (inherits(v, "cherry_text_search")) paste0("contains: ", v$text) else v
+    }),
+    rows_removed = rows_removed
   )
 }
 
@@ -155,8 +179,8 @@ rows_label <- function(n) {
 
 #' Prepare selected rows for display in a table
 #'
-#' Drops the row id, keeps at most `max_rows` rows and turns dates into text,
-#' because Shiny tables show dates as numbers.
+#' Drops the row id, keeps at most `max_rows` rows and turns dates and list
+#' columns into text, because Shiny tables cannot show them.
 #'
 #' @return List with `data` (rows to show) and `total` (rows selected).
 #' @noRd
@@ -164,5 +188,7 @@ display_rows <- function(rows, max_rows = SELECTED_TABLE_MAX_ROWS) {
   data <- utils::head(export_data(rows), max_rows)
   is_time <- vapply(data, function(col) inherits(col, c("Date", "POSIXt")), logical(1))
   data[is_time] <- lapply(data[is_time], format)
+  is_list <- vapply(data, is.list, logical(1))
+  data[is_list] <- lapply(data[is_list], function(col) vapply(col, toString, character(1)))
   list(data = data, total = nrow(rows))
 }

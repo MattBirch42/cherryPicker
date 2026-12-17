@@ -27,7 +27,7 @@ mod_compare_server <- function(id, data, selected) {
     shiny::observeEvent(input$open, {
       shiny::showModal(shiny::modalDialog(
         title = "Scatter Plot Without Selected Points",
-        mod_var_select_ui(ns("vars"), choices = user_columns(remaining())),
+        mod_var_select_ui(ns("vars"), choices = plot_columns(remaining())),
         plotly::plotlyOutput(ns("plot")),
         easyClose = TRUE,
         size = "l"

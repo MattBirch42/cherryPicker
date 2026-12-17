@@ -4,7 +4,13 @@
 \alias{run_app}
 \title{Launch a cherryPicker app}
 \usage{
-run_app(tool = "picker", data = NULL, local = interactive())
+run_app(
+  tool = "picker",
+  data = NULL,
+  local = interactive(),
+  detect_dates = TRUE,
+  data_name = if (!is.null(data)) deparse1(substitute(data))
+)
 }
 \arguments{
 \item{tool}{Which app to run. Currently only \code{"picker"}, the Cherry Picker
@@ -15,7 +21,13 @@ scatter plot.}
 \item{local}{Whether the app runs on your own computer. Locally, selections
 can be exported straight to your R session and CSVs saved to a folder you
 choose. Defaults to \code{TRUE} in an interactive R session and \code{FALSE} when
-hosted.}
+hosted. Never set it to \code{TRUE} for a hosted app: anyone using the app
+could then write files on the server.}
+
+\item{detect_dates}{Whether to convert date-like text columns to dates.}
+
+\item{data_name}{Name recorded for \code{data} in exports. Defaults to the
+expression passed as \code{data}.}
 }
 \value{
 A Shiny app object. It starts when printed, so calling \code{run_app()}
@@ -27,6 +39,13 @@ upload a CSV or Parquet file and offers filtering first; this is the mode
 used for hosted deployments (shinyapps.io, Posit Connect). With \code{data}, the
 app starts with that dataset.
 }
+\section{Selecting points}{
+
+Drag on the plot to box-select points (lasso is in the plot toolbar);
+click a point to select it, or click a red point to deselect it. Choose
+"Remove from selection" above the plot to make box and lasso deselect.
+}
+
 \section{Exporting selections}{
 
 Selected rows can be exported while the app runs:
@@ -35,13 +54,22 @@ Selected rows can be exported while the app runs:
 selection to a list called \code{cherry_picker_output_list} in your R session.
 Each export is one element of the list: \code{data} (the selected rows),
 \code{comment} (\code{NA} if none was given), \code{row_ids} (the rows' numbers in the
-original data) and \code{exported_at}. Exports add to an existing list, so
-earlier exports, even from earlier app runs, are kept.
+original data), \code{exported_at}, and \code{context}: the dataset's name, the
+plotted variables, the filters that were removing rows and how many rows
+had been removed. Exports add to an existing list, so earlier exports,
+even from earlier app runs, are kept.
 \item \strong{Export to CSV} suggests the file name \code{cherry_picker_selections.csv}.
 Locally, you choose a folder and the file is saved there; existing files
 are never overwritten. When hosted, the file is downloaded through the
 browser.
 }
+}
+
+\section{Dates}{
+
+Text columns are converted to dates (or date-times) only when every value
+reads as one and contains a 4-digit year; a notification says which
+columns were converted. Set \code{detect_dates = FALSE} to keep text as text.
 }
 
 \examples{
@@ -55,5 +83,6 @@ run_app("picker", data = mtcars)
 # after exporting to R and closing the app
 cherry_picker_output_list[[1]]$data
 cherry_picker_output_list[[1]]$comment
+cherry_picker_output_list[[1]]$context
 }
 }

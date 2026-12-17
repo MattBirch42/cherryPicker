@@ -2,6 +2,10 @@
 # Starts the Cherry Picker in upload mode.
 library(cherryPicker)
 
+# arrow is optional for the package but needed to read Parquet uploads.
+# Naming it here makes rsconnect install it with the deployment.
+if (FALSE) library(arrow)
+
 cherryPicker::run_app("picker")
 
 # rsconnect::deployApp(

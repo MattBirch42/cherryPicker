@@ -1,54 +1,95 @@
 #' Scatter plot with point selection
 #'
-#' Shows `make_marginal_scatter()` and lets the user click or lasso points to
-#' add them to the selection. The selection lives here; other modules read it
-#' from the returned reactive.
+#' Shows `make_marginal_scatter()` and changes a shared selection (see
+#' `new_selection()`):
+#'
+#' - clicking a point selects it, or deselects it if it is already selected
+#' - box or lasso adds the points to the selection, or removes them when
+#'   "Remove from selection" is chosen above the plot
 #'
 #' @param id Module id.
 #' @noRd
 mod_scatter_select_ui <- function(id) {
-  plotly::plotlyOutput(shiny::NS(id)("plot"))
+  ns <- shiny::NS(id)
+  shiny::tagList(
+    shiny::radioButtons(
+      ns("mode"), "Box / lasso:",
+      choices = c("Add to selection" = "add", "Remove from selection" = "remove"),
+      inline = TRUE
+    ),
+    plotly::plotlyOutput(ns("plot"))
+  )
 }
 
 #' @param data Reactive data frame to plot.
 #' @param vars Reactive named list with `x` and `y` column names (from
 #'   `mod_var_select_server()`).
-#' @return A list with `selected`, a reactive returning the selected row ids,
-#'   and `clear()`, a function that empties the selection.
+#' @param selection Shared selection from `new_selection()`.
 #' @noRd
-mod_scatter_select_server <- function(id, data, vars) {
+mod_scatter_select_server <- function(id, data, vars, selection) {
   shiny::moduleServer(id, function(input, output, session) {
     # unique per module instance, so several plots can live on one page
     source <- session$ns("plot")
-    selected <- shiny::reactiveVal(NULL)
     # plotly only accepts event listeners once the plot has been drawn
     # (drawing registers its events), so listeners wait for this flag
     drawn <- shiny::reactiveVal(FALSE)
+    # the user's zoom, reapplied when the plot is redrawn for new data
+    zoom <- shiny::reactiveVal(list())
 
+    # The plot is redrawn only when the data or the axes change. Selection
+    # changes update the red points in place (below), which keeps the zoom
+    # and avoids sending every point again.
     output$plot <- plotly::renderPlotly({
       v <- vars()
-      shiny::req(v$x, v$y, data())
-      p <- make_marginal_scatter(data(), v$x, v$y, selected(), source = source)
+      shiny::req(data())
+      shiny::validate(
+        shiny::need(length(plot_columns(data())) >= 2,
+                    "This dataset needs at least two columns to plot."),
+        shiny::need(nrow(data()) > 0, "No rows to show. Clear filters or restore removed rows.")
+      )
+      shiny::req(v$x, v$y)
+      p <- make_marginal_scatter(
+        data(), v$x, v$y,
+        highlight_ids = shiny::isolate(selection$ids()),
+        source = source,
+        ranges = shiny::isolate(zoom())
+      )
       drawn(TRUE)
       p
     })
 
+    shiny::observeEvent(selection$ids(), {
+      shiny::req(drawn(), data())
+      v <- vars()
+      shiny::req(v$x, v$y)
+      plotly::plotlyProxyInvoke(
+        plotly::plotlyProxy("plot", session), "restyle",
+        highlight_update(data(), v$x, v$y, selection$ids()), list(HIGHLIGHT_TRACE)
+      )
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
+
+    shiny::observeEvent(vars(), zoom(list()))
+    shiny::observeEvent(plot_event("plotly_relayout"), {
+      zoom(zoom_ranges(plot_event("plotly_relayout"), zoom()))
+    })
+
+    # priority "event" reports every event, even one identical to the last,
+    # so the same box can be added and then removed
     plot_event <- function(event) {
       shiny::req(drawn())
-      plotly::event_data(event, source = source)
+      plotly::event_data(event, source = source, priority = "event")
     }
-    add_from_event <- function(event) {
-      ed <- plot_event(event)
-      if (!is.null(ed) && !is.null(ed$customdata)) {
-        selected(add_to_selection(selected(), ed$customdata))
-      }
+    event_ids <- function(ed) {
+      if (is.null(ed) || is.null(ed$customdata)) return(NULL)
+      clean_ids(ed$customdata)
     }
-    shiny::observeEvent(plot_event("plotly_click"), add_from_event("plotly_click"))
-    shiny::observeEvent(plot_event("plotly_selected"), add_from_event("plotly_selected"))
 
-    list(
-      selected = shiny::reactive(selected()),
-      clear = function() selected(NULL)
-    )
+    shiny::observeEvent(plot_event("plotly_click"), {
+      selection$toggle(event_ids(plot_event("plotly_click")))
+    })
+    shiny::observeEvent(plot_event("plotly_selected"), {
+      ids <- event_ids(plot_event("plotly_selected"))
+      if (identical(input$mode, "remove")) selection$remove(ids) else selection$add(ids)
+    })
   })
 }

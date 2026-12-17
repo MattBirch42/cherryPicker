@@ -38,39 +38,38 @@ picker_ui <- function(id, options = app_options()) {
 #' @noRd
 picker_server <- function(id, data, options = app_options()) {
   shiny::moduleServer(id, function(input, output, session) {
-    # Data flow: filtered data -> minus removed rows ("working") -> everything
-    # else. Removal needs the selection and the plot needs the working data,
-    # so removal reads the selection lazily: `scatter` is assigned below and
-    # only read once the app is running.
-    removal <- mod_remove_rows_server(
-      "remove", data$filtered,
-      selected = shiny::reactive(scatter$selected()),
-      on_remove = function() scatter$clear()
-    )
+    # Data flow: filtered data -> minus removed rows ("working") -> plot,
+    # counter, table, exports. The selection is shared by all of them.
+    selection <- new_selection()
+    removal <- mod_remove_rows_server("remove", data$filtered, selection)
     working <- removal$data
 
     vars <- mod_var_select_server("vars", data = working)
-    scatter <- mod_scatter_select_server("scatter", working, vars)
+    mod_scatter_select_server("scatter", working, vars, selection)
 
-    shiny::observeEvent(input$clear, scatter$clear())
+    shiny::observeEvent(input$clear, selection$clear())
     # row ids restart at 1 for every file, so a new dataset starts with no
     # selection and nothing removed
     shiny::observeEvent(data$raw(), {
-      scatter$clear()
+      selection$clear()
       removal$reset()
     })
 
     # the full selected rows, as shown in the plot and counter
-    selection <- shiny::reactive({
-      selected_rows(working(), scatter$selected())
-    })
+    selected <- shiny::reactive(selected_rows(working(), selection$ids()))
+    context <- shiny::reactive(export_context(
+      dataset = data$name(),
+      variables = vars(),
+      filters = data$filters(),
+      rows_removed = length(removal$removed())
+    ))
 
-    mod_selection_counter_server("counter", working, scatter$selected)
-    mod_selected_table_server("table", selection)
-    mod_compare_server("compare", working, scatter$selected)
-    mod_export_csv_server("export_csv", selection, local = options$local)
+    mod_selection_counter_server("counter", working, selection$ids)
+    mod_selected_table_server("table", selected)
+    mod_compare_server("compare", working, selection$ids)
+    mod_export_csv_server("export_csv", selected, local = options$local)
     if (can_export_to_r(options)) {
-      mod_export_r_server("export_r", selection, env = options$export_env)
+      mod_export_r_server("export_r", selected, env = options$export_env, context = context)
     }
   })
 }

@@ -56,16 +56,63 @@ test_that("the variable picker UI preselects the first columns when given choice
   expect_match(html, "Y-axis variable")
 })
 
-test_that("the scatter module renders, tracks and clears a selection", {
+# Simulate the browser reporting a plot event with the given row ids.
+send_plot_event <- function(session, event, ids, source = "scatter-plot") {
+  value <- jsonlite::toJSON(lapply(ids, function(id) list(customdata = id)), auto_unbox = TRUE)
+  do.call(session$setInputs, stats::setNames(list(value), paste0(event, "-", source)))
+}
+
+# Test server: the scatter module plotting columns a and b, with a shared selection.
+scatter_server <- function(data) {
+  function(input, output, session) {
+    sel <- new_selection()
+    vars <- shiny::reactive(list(x = "a", y = "b"))
+    mod_scatter_select_server("scatter", data, vars, sel)
+  }
+}
+
+test_that("box select adds or removes points depending on the mode; clicks toggle", {
   data <- shiny::reactiveVal(df)
-  vars <- shiny::reactive(list(x = "a", y = "b"))
-  shiny::testServer(mod_scatter_select_server, args = list(data = data, vars = vars), {
-    expect_null(session$returned$selected())
-    expect_match(output$plot, "scattergl")
-    selected(c(2, 3))
-    expect_equal(session$returned$selected(), c(2, 3))
-    session$returned$clear()
-    expect_null(session$returned$selected())
+  shiny::testServer(scatter_server(data), {
+    expect_match(output$`scatter-plot`, "scattergl")
+
+    send_plot_event(session, "plotly_selected", c(1, 2, 3))
+    expect_equal(sel$ids(), c(1, 2, 3))
+
+    session$setInputs(`scatter-mode` = "remove")
+    send_plot_event(session, "plotly_selected", c(2, 3, NA))
+    expect_equal(sel$ids(), 1)
+
+    send_plot_event(session, "plotly_click", 1)
+    expect_null(sel$ids())
+    send_plot_event(session, "plotly_click", 4)
+    expect_equal(sel$ids(), 4)
+  })
+})
+
+test_that("the plot explains when there is nothing it can draw", {
+  data <- shiny::reactiveVal(prepare_data(data.frame(a = 1:3)))
+  shiny::testServer(scatter_server(data), {
+    expect_error(output$`scatter-plot`, "at least two columns")
+    data(df[0, ])
+    session$flushReact()
+    expect_error(output$`scatter-plot`, "No rows to show")
+  })
+})
+
+test_that("the variable picker leaves out nested columns", {
+  nested <- df
+  nested$l <- I(as.list(1:5))
+  updates <- list()
+  testthat::local_mocked_bindings(
+    updateSelectInput = function(session, inputId, choices = NULL, ...) {
+      updates[[length(updates) + 1]] <<- choices
+    },
+    .package = "shiny"
+  )
+  shiny::testServer(mod_var_select_server, args = list(data = shiny::reactiveVal(nested)), {
+    session$flushReact()
+    expect_equal(updates[[1]], c("a", "b", "c"))
   })
 })
 

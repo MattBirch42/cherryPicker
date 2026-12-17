@@ -17,8 +17,10 @@ mod_export_r_ui <- function(id) {
 #' @param rows Reactive data frame of the selected rows (with `ROW_ID`).
 #' @param env Environment the export list lives in, normally the global
 #'   environment of the R session.
+#' @param context Reactive returning an `export_context()`, stored with each
+#'   export.
 #' @noRd
-mod_export_r_server <- function(id, rows, env) {
+mod_export_r_server <- function(id, rows, env, context = shiny::reactive(NULL)) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -48,7 +50,7 @@ mod_export_r_server <- function(id, rows, env) {
     })
 
     shiny::observeEvent(input$confirm, {
-      entry <- new_export_entry(rows(), input$comment)
+      entry <- new_export_entry(rows(), input$comment, context = context())
       number <- tryCatch(add_export(entry, env), error = notify_error)
       if (is.null(number)) return()
       shiny::removeModal()
@@ -59,19 +61,4 @@ mod_export_r_server <- function(id, rows, env) {
       )
     })
   })
-}
-
-#' @noRd
-notify_nothing_selected <- function() {
-  shiny::showNotification(
-    "No points selected. Click or lasso points on the plot first.",
-    type = "warning"
-  )
-}
-
-#' Show an error as a notification; returns NULL for use in tryCatch
-#' @noRd
-notify_error <- function(e) {
-  shiny::showNotification(conditionMessage(e), type = "error", duration = NULL)
-  NULL
 }

@@ -16,10 +16,20 @@ data_readers <- function() {
     parquet = list(
       label = "Parquet",
       read = function(path, header = TRUE) {
+        if (!requireNamespace("arrow", quietly = TRUE)) {
+          stop("Reading Parquet files needs the arrow package. ",
+               "Install it with install.packages(\"arrow\").", call. = FALSE)
+        }
         as.data.frame(arrow::read_parquet(path))
       }
     )
   )
+}
+
+#' Upload prompt naming the supported formats, e.g. "Upload csv or parquet file"
+#' @noRd
+upload_label <- function() {
+  paste("Upload", paste(names(data_readers()), collapse = " or "), "file")
 }
 
 #' Read an uploaded data file
