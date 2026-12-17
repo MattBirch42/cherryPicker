@@ -37,16 +37,20 @@ stats_server <- function(id, data, options = app_options()) {
     vars <- mod_var_multi_select_server("vars", data$filtered, columns = numeric_columns)
     stats <- mod_stat_select_server("stats")
 
+    imputed_vars <- shiny::reactive(unique(data$imputed()$details$variable))
     rows <- shiny::reactive({
       shiny::req(data$filtered(), data$working())
-      list(full = nrow(data$filtered()), after = nrow(data$working()))
+      list(full = nrow(data$filtered()), after = nrow(data$working()),
+           imputed_vars = imputed_vars())
     })
     # "Full data" is after filters, before removals; the after-removal
-    # columns stay blank until a removal changes the data
+    # columns stay blank until a removal changes the data, and the imputation
+    # columns show only for imputed variables
     table <- shiny::reactive({
       n <- rows()
       stats_table(data$filtered(), data$working(), vars(), stats(),
-                  removals_made = n$after < n$full)
+                  removals_made = n$after < n$full,
+                  imputed = data$imputed()$data, imputed_vars = imputed_vars())
     })
 
     context <- shiny::reactive(export_context(

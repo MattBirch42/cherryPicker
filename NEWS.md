@@ -1,3 +1,26 @@
+# cherryPicker 0.5.0
+
+## New features
+
+* New Imputation tab, between Picker and Statistics. Rows removed on the
+  Picker tab can be filled in with new values for chosen variables, one
+  method per variable, learned from the kept rows only: mean, median,
+  grouped mean or median, linear regression, linear interpolation, last
+  value carried forward, next value carried back, or a random draw (hot
+  deck, optionally within groups, with a seed).
+* Imputations are stored as recipes, so imputed values follow later
+  removals, restores and filters (a notification says when they change).
+* The tab shows how close each imputation came to the removed values (mean
+  absolute error and bias), any fallbacks to a simpler method, and a table
+  of imputed values. "Clear all imputations" removes them.
+* A plot shows kept points in grey and imputed points in blue, with each
+  histogram bar split the same way. Hovering over a point shows its row
+  number, original and imputed value in a box beside the plot.
+* Imputed data can be exported to `cherry_picker_imputed_list` in R or to
+  CSV, with a `<variable>_imputed` TRUE/FALSE column per imputed variable.
+* The Statistics table gains "With imputation" columns, shown once
+  something has been imputed.
+
 # cherryPicker 0.4.0
 
 ## New features

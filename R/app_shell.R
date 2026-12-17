@@ -2,10 +2,10 @@
 # removed rows, tabs, footer and styling. It hands each tool its data and
 # leaves the rest to it.
 #
-#   data source -> filter -> removals -> each tool (one tab per tool)
-#   (raw)          (filtered)  (working)
+#   data source -> filter -> removals -> imputations -> each tool (one tab each)
+#   (raw)          (filtered)  (working)  (imputed)
 #
-# Removals are shared, so rows removed on one tab are gone on every tab.
+# Removals and imputations are shared, so they show on every tab.
 # Each tool's ids are namespaced by the tool's id (e.g. "picker-scatter").
 
 #' Build a Shiny app for one or more tools
@@ -107,15 +107,21 @@ app_server <- function(tools, preloaded_data = NULL, options = app_options(), da
     filter <- mod_filter_server("filter", source$data, warn_large = is.null(preloaded_data))
 
     removals <- new_removals()
+    imputations <- new_imputations()
     # row ids restart at 1 for every file, so a new dataset starts with
-    # nothing removed
-    shiny::observeEvent(source$data(), removals$reset())
+    # nothing removed or imputed
+    shiny::observeEvent(source$data(), {
+      removals$reset()
+      imputations$clear()
+    })
 
     data <- list(
       raw = source$data,
       filtered = filter$data,
       working = removals$apply(filter$data),
       removals = removals,
+      imputed = imputations$result(filter$data, removals$removed),
+      imputations = imputations,
       filters = filter$applied,
       name = source$name
     )

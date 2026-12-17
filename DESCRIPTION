@@ -1,7 +1,7 @@
 Package: cherryPicker
 Type: Package
 Title: Interactive Data Exploration and Point Selection with Shiny and Plotly
-Version: 0.4.0
+Version: 0.5.0
 Authors@R:
     person("Matt", "Birch",
            email = "your_email@example.com",
@@ -30,11 +30,11 @@ Imports:
     utils,
     tools,
     magrittr,
-    lubridate
+    lubridate,
+    withr
 Suggests:
     arrow,
     testthat (>= 3.0.0),
-    withr,
     jsonlite,
     tibble,
     rstudioapi,

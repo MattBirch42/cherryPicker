@@ -162,21 +162,39 @@ compute_stats <- function(df, vars, stats) {
 #' @param after Data after filters and removals.
 #' @param removals_made Whether any rows have been removed. When `FALSE`, the
 #'   after-removal columns are left empty (`NA`).
+#' @param imputed Optional data with imputed values: the `data` of an
+#'   `impute_data()` result.
+#' @param imputed_vars Variables that have been imputed. The imputation
+#'   columns are empty (`NA`) for the others.
 #' @return A data frame with `variable`, `statistic` (label), `full_data`,
-#'   `after_removals`, `change` and `pct_change`.
+#'   `after_removals`, `change` and `pct_change`, then `with_imputation`,
+#'   `imputed_change` and `imputed_pct_change` (changes from the full data).
 #' @noRd
-stats_table <- function(full, after, vars, stats, removals_made = TRUE) {
+stats_table <- function(full, after, vars, stats, removals_made = TRUE,
+                        imputed = NULL, imputed_vars = character(0)) {
   before <- compute_stats(full, vars, stats)
   after_values <- if (removals_made) compute_stats(after, vars, stats)$value else NA_real_
+  imputed_values <- rep(NA_real_, nrow(before))
+  if (!is.null(imputed) && length(intersect(vars, imputed_vars)) > 0) {
+    with_imputation <- compute_stats(imputed, vars, stats)$value
+    use <- before$variable %in% imputed_vars
+    imputed_values[use] <- with_imputation[use]
+  }
+  pct <- function(change) {
+    ifelse(is.na(before$value) | before$value == 0, NA_real_, 100 * change / abs(before$value))
+  }
   change <- after_values - before$value
+  imputed_change <- imputed_values - before$value
   data.frame(
     variable = before$variable,
     statistic = before$label,
     full_data = before$value,
     after_removals = after_values,
     change = change,
-    pct_change = ifelse(is.na(before$value) | before$value == 0, NA_real_,
-                        100 * change / abs(before$value)),
+    pct_change = pct(change),
+    with_imputation = imputed_values,
+    imputed_change = imputed_change,
+    imputed_pct_change = pct(imputed_change),
     stringsAsFactors = FALSE
   )
 }
@@ -184,7 +202,8 @@ stats_table <- function(full, after, vars, stats, removals_made = TRUE) {
 #' Format a stats table for display
 #'
 #' Numbers are rounded to 4 significant digits with thousands separators;
-#' missing values show as blanks.
+#' missing values show as blanks. The imputation columns are shown only when
+#' something has been imputed.
 #' @noRd
 format_stats_table <- function(table) {
   num <- function(x, suffix = "") {
@@ -195,7 +214,7 @@ format_stats_table <- function(table) {
     }, character(1))
     unname(out)
   }
-  data.frame(
+  shown <- data.frame(
     Variable = table$variable,
     Statistic = table$statistic,
     `Full data` = num(table$full_data),
@@ -205,4 +224,10 @@ format_stats_table <- function(table) {
     check.names = FALSE,
     stringsAsFactors = FALSE
   )
+  if (any(!is.na(table$with_imputation))) {
+    shown$`With imputation` <- num(table$with_imputation)
+    shown$`Imputed change` <- num(table$imputed_change)
+    shown$`Imputed % change` <- num(table$imputed_pct_change, "%")
+  }
+  shown
 }

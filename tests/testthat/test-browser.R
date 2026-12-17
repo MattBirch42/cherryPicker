@@ -77,6 +77,48 @@ test_that("clicking a histogram bar selects its points, and again deselects them
   expect_match(counter(app), "Selected: 0 / 50")
 })
 
+test_that("imputed points are blue, and hovering one fills the information box", {
+  skip_if_no_browser()
+  app <- start_picker()
+
+  # remove x = 41..50 on the picker
+  app$run_js("Plotly.relayout(document.getElementById('picker-scatter-plot'), {'xaxis.range': [40.5, 50.5]})")
+  app$wait_for_idle(duration = 1000)
+  drag_everything(app)
+  app$click("picker-remove-remove")
+  app$wait_for_idle(duration = 1000)
+
+  app$click(selector = "a[data-value='impute']")
+  app$wait_for_idle(duration = 1000)
+  app$set_inputs(`impute-controls-vars-vars` = "y", `impute-controls-method` = "mean")
+  app$click("impute-controls-apply")
+  app$wait_for_js("document.querySelector('#impute-plot-plot .nsewdrag[data-subplot=\"xy2\"]') !== null")
+  app$set_inputs(`impute-plot-x` = "x", `impute-plot-y` = "y")
+  app$wait_for_idle(duration = 1500)
+
+  blue <- app$get_js("document.getElementById('impute-plot-plot').data[4]")
+  expect_equal(blue$marker$color, IMPUTED_COLOUR)
+  expect_equal(sort(unlist(blue$customdata)), 41:50)
+  expect_match(app$get_text("#impute-summary-summary"), "Mean")
+
+  # a real mouse over the imputed point for row 45
+  pos <- app$get_js("(() => {
+    const gd = document.getElementById('impute-plot-plot');
+    const xa = gd._fullLayout.xaxis, ya = gd._fullLayout.yaxis2;
+    const i = gd.data[4].customdata.indexOf(45);
+    const r = gd.getBoundingClientRect();
+    return {x: r.left + xa._offset + xa.l2p(gd.data[4].x[i]), y: r.top + ya._offset + ya.l2p(gd.data[4].y[i])};
+  })()")
+  mouse(app, "mouseMoved", pos$x - 2, pos$y - 2)
+  mouse(app, "mouseMoved", pos$x, pos$y)
+  app$wait_for_idle(duration = 1000)
+  info <- app$get_text("#impute-plot-info")
+  expect_match(info, "Row 45")
+  # y = 45 %% 7 = 3; the mean of the kept y values replaces it
+  expected <- format_value(mean((1:40) %% 7))
+  expect_match(info, paste0("original 3, imputed ", expected), fixed = TRUE)
+})
+
 test_that("the Statistics tab shows the effect of removals made on the Picker tab", {
   skip_if_no_browser()
   app <- start_picker()

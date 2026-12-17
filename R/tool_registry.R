@@ -25,6 +25,10 @@
 #'   - `data$filtered()`: the dataset after the user's filters
 #'   - `data$working()`: after filters and removed rows
 #'   - `data$removals`: the shared removed rows (see `new_removals()`)
+#'   - `data$imputed()`: the `impute_data()` result: kept rows plus removed
+#'     rows with imputed values, and the details of each imputed value
+#'   - `data$imputations`: the shared imputation recipes (see
+#'     `new_imputations()`)
 #'   - `data$filters()`: the filters removing rows, keyed by column
 #'   - `data$name()`: the dataset's name (file name, or name in R)
 #'
@@ -55,12 +59,13 @@ new_tool <- function(id, title, ui, server, tab_label = title) {
 available_tools <- function() {
   list(
     picker = picker_tool,
+    impute = impute_tool,
     stats = stats_tool
   )
 }
 
 # Tools opened by run_app() and cherry_picker(), in tab order.
-DEFAULT_TOOLS <- c("picker", "stats")
+DEFAULT_TOOLS <- c("picker", "impute", "stats")
 
 #' Look up a tool by id, or pass a tool object through
 #' @noRd

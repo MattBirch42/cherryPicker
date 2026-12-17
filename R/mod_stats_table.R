@@ -10,7 +10,8 @@ mod_stats_table_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::uiOutput(ns("note")),
-    shiny::div(style = "overflow-x: auto;", shiny::tableOutput(ns("table")))
+    # numbers right-aligned; the CSS keeps the first two columns on the left
+    shiny::div(class = "stats-table", style = "overflow-x: auto;", shiny::tableOutput(ns("table")))
   )
 }
 
@@ -30,6 +31,10 @@ mod_stats_table_server <- function(id, table, rows) {
         sprintf("Full data: %s (after filters). No rows removed yet: remove points on the Picker tab to compare.",
                 rows_label(n$full))
       }
+      if (length(n$imputed_vars) > 0) {
+        text <- paste0(text, " With imputation: removed rows filled in for ",
+                       toString(n$imputed_vars), ".")
+      }
       shiny::helpText(text)
     })
 
@@ -41,7 +46,7 @@ mod_stats_table_server <- function(id, table, rows) {
         ))
         format_stats_table(t)
       },
-      striped = TRUE, hover = TRUE, spacing = "s", align = "llrrrr"
+      striped = TRUE, hover = TRUE, spacing = "s", align = "r"
     )
   })
 }

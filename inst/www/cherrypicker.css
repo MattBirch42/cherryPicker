@@ -19,3 +19,20 @@
 /* Statistics tab: a tight list, with help cursors */
 .stat-list .checkbox { margin: 2px 0; }
 .stat-list span[title] { cursor: help; }
+
+/* Statistics table: names on the left, numbers on the right */
+.stats-table td:nth-child(-n+2), .stats-table th:nth-child(-n+2) { text-align: left !important; }
+
+/* Imputation tab */
+.impute-legend { margin: 0 0 5px 0; font-size: 0.9em; }
+.impute-legend .dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin: 0 5px 0 12px; vertical-align: middle;
+}
+.impute-info {
+  border: 1px solid #ddd; border-radius: 4px; padding: 10px;
+  margin-top: 20px; min-height: 120px;
+}
+.impute-info h5 { margin-top: 0; font-weight: bold; }
+.impute-value { margin-bottom: 8px; }
+.impute-summary td, .impute-summary th { white-space: nowrap; }

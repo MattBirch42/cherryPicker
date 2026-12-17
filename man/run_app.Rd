@@ -14,8 +14,9 @@ run_app(
 }
 \arguments{
 \item{tools}{Which tools to show, one tab each, in order: \code{"picker"} (the
-scatter plot) and \code{"stats"} (the statistics table). Both by default;
-\code{"picker"} alone gives the picker without tabs.}
+scatter plot), \code{"impute"} (imputation) and \code{"stats"} (the statistics
+table). All three by default; \code{"picker"} alone gives the picker without
+tabs.}
 
 \item{data}{Optional dataset (data.frame, tibble, tsibble, etc.).}
 
@@ -67,13 +68,30 @@ browser.
 }
 }
 
+\section{Imputation tab}{
+
+Rows removed on the Picker tab can be filled in with new values. Choose
+numeric variables and a method (mean, median, grouped mean or median,
+linear regression, linear interpolation, last value carried forward, next
+value carried back, or a random draw), then "Impute". Each variable has
+one method; values are learned from the kept rows only and follow later
+removals and filters. The tab shows how close each imputation came to the
+removed values, and a plot of kept (grey) and imputed (blue) points: hover
+over a point to see its original and imputed value. "Export to R" adds
+the data to \code{cherry_picker_imputed_list} (\code{data} with a
+\verb{<variable>_imputed} flag column per imputed variable, \code{imputations},
+\code{accuracy}, \code{row_ids}, \code{comment}, \code{exported_at}, \code{context}); "Export to
+CSV" suggests \code{cherry_picker_imputed.csv}.
+}
+
 \section{Statistics tab}{
 
 Choose numeric columns and statistics (counts, mean, median, quartiles,
 spread, skewness, excess kurtosis and three outlier counts; hover over a
 statistic for its definition). The table shows each statistic for the
 full data (after filters) and, once points have been removed on the
-Picker tab, after removals, with the change. "Export to R" adds the table
+Picker tab, after removals, with the change, and with imputed values once
+something has been imputed. "Export to R" adds the table
 and an optional comment to \code{cherry_picker_stats_list}: each element holds
 \code{table}, \code{comment}, \code{exported_at} and \code{context}. "Export to CSV" suggests
 \code{cherry_picker_stats.csv}.

@@ -14,7 +14,8 @@ The first app, **Cherry Picker**, lets you pick out individual points on a scatt
 - **Remove and restore**: hide the selected points from the session (plot, table, counter and exports), remove more as you go, undo the last removal, view what was removed, and bring it all back with "Restore Original Data".
 - **Export to R**: add the selected rows, with an optional comment and a record of what was on screen, to `cherry_picker_output_list` in your R session. Each export becomes a new element of the list (local use only).
 - **Export to CSV**: save the selected rows to a folder you choose (or download them, when the app is hosted).
-- **Statistics tab**: pick numeric columns and statistics (counts, mean, median, quartiles, spread, skewness, kurtosis, and outlier counts by three rules). A table shows each statistic for the full data (after filters) and after the rows you removed on the Picker tab, with the change. Export the table to `cherry_picker_stats_list` in R, with an optional comment, or to CSV.
+- **Imputation tab**: fill in the removed rows' values for chosen variables, one method per variable (mean, median, grouped mean or median, linear regression, interpolation, carried values, random draw). See how close each method comes to the removed values, view kept (grey) and imputed (blue) points with a hover box, and export the imputed data with flags marking imputed values.
+- **Statistics tab**: pick numeric columns and statistics (counts, mean, median, quartiles, spread, skewness, kurtosis, and outlier counts by three rules). A table shows each statistic for the full data (after filters), after the rows you removed on the Picker tab, and with imputed values, with the changes. Export the table to `cherry_picker_stats_list` in R, with an optional comment, or to CSV.
 - **File support**: upload `.csv` or `.parquet` files (Parquet needs the `arrow` package), or pass a data frame, tibble or tsibble from R.
 - **Filtering**: optional filters for every column (date and date-time ranges, numeric sliders, value lists, and a text search for columns with many values), with a "filter first?" prompt for large uploads. The dialog reopens with your current filters.
 - **Date detection**: text columns holding dates or date-times (including Excel serial dates) are converted when every value reads as one, and a notification says which. Turn it off with `detect_dates = FALSE`.
@@ -67,6 +68,16 @@ stats[[1]]$comment
 stats[[1]]$context  # dataset, variables, filters, rows removed
 ```
 
+Every "Export to R" on the Imputation tab adds an element to `cherry_picker_imputed_list`:
+
+```r
+imp <- cherry_picker_imputed_list
+
+imp[[1]]$data         # kept and imputed rows, with <variable>_imputed flags
+imp[[1]]$imputations  # each variable's method
+imp[[1]]$accuracy     # mean absolute error and bias against the removed values
+```
+
 ---
 
 ## Package structure
@@ -77,8 +88,8 @@ The code is split in layers, so new apps can reuse everything except their own p
 |---|---|
 | `R/fct_*.R`, `R/plot_*.R` | Plain functions with no Shiny: reading files, preparing data, filtering, selections, plots |
 | `R/mod_*.R` | Shiny modules, one per piece of the screen |
-| `R/state_*.R` | Shared state: the selection (within a tool) and removed rows (across tabs) |
-| `R/tool_*.R` | Tools, one tab each (Picker, Statistics). Each defines its own sidebar, main panel and server |
+| `R/state_*.R` | Shared state: the selection (within a tool), removed rows and imputations (across tabs) |
+| `R/tool_*.R` | Tools, one tab each (Picker, Imputation, Statistics). Each defines its own sidebar, main panel and server |
 | `R/app_shell.R` | The frame the tools run in: data upload, filtering, removals, tabs, footer |
 | `R/app_config.R` | Shared settings such as the large-data threshold |
 | `R/run_app.R` | Exported launchers |

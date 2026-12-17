@@ -36,6 +36,11 @@ CSV_DEFAULT_NAME <- "cherry_picker_selections.csv"
 STATS_EXPORT_OBJECT_NAME <- "cherry_picker_stats_list"
 STATS_CSV_DEFAULT_NAME <- "cherry_picker_stats.csv"
 
+# Name of the list that the Imputation tab's "Export to R" adds datasets to,
+# and the file name its "Export to CSV" suggests.
+IMPUTED_EXPORT_OBJECT_NAME <- "cherry_picker_imputed_list"
+IMPUTED_CSV_DEFAULT_NAME <- "cherry_picker_imputed.csv"
+
 # Variables chosen when the Statistics tab first shows a dataset.
 STATS_DEFAULT_VARIABLES <- 3
 

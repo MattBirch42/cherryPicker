@@ -18,8 +18,18 @@
 #   STATS_EXPORT_OBJECT_NAME:
 #
 #     list(
-#       table       = <stats_table(): full data vs after removals>,
+#       table       = <stats_table(): full data, after removals, imputed>,
 #       comment, exported_at, context  (as above)
+#     )
+#
+# - Imputed data (imputed_export_spec()), stored in
+#   IMPUTED_EXPORT_OBJECT_NAME:
+#
+#     list(
+#       data        = <kept and imputed rows, with <var>_imputed flags>,
+#       imputations = <description of each variable's method>,
+#       accuracy    = <imputation_accuracy()>,
+#       row_ids, comment, exported_at, context  (as above)
 #     )
 
 #' Describe one kind of export
@@ -79,6 +89,47 @@ stats_export_spec <- function() {
     nothing_message = "Choose at least one variable and one statistic first.",
     new_entry = function(table, comment, context) new_stats_export_entry(table, comment, context),
     write_csv = function(table, path) utils::write.csv(table, path, row.names = FALSE)
+  )
+}
+
+#' Export spec for imputed data
+#'
+#' Exports every row (kept and imputed) with a `<variable>_imputed` flag
+#' column per imputed variable.
+#' @noRd
+imputed_export_spec <- function() {
+  export_spec(
+    object_name = IMPUTED_EXPORT_OBJECT_NAME,
+    file_name = IMPUTED_CSV_DEFAULT_NAME,
+    what = "imputed data",
+    item = "dataset",
+    size = function(result) nrow(result$details),
+    describe = function(result) {
+      sprintf("%s, with %d imputed value%s", rows_label(nrow(result$data)),
+              nrow(result$details), if (nrow(result$details) == 1) "" else "s")
+    },
+    nothing_message = "Nothing imputed yet: remove points on the Picker tab, then choose variables and Impute.",
+    new_entry = function(result, comment, context) new_imputed_export_entry(result, comment, context),
+    write_csv = function(result, path) {
+      utils::write.csv(export_data(add_imputed_flags(result)), path, row.names = FALSE)
+    }
+  )
+}
+
+#' Build one imputed-data export entry
+#'
+#' @param result An `impute_data()` result.
+#' @inheritParams new_export_entry
+#' @noRd
+new_imputed_export_entry <- function(result, comment = "", context = NULL, time = Sys.time()) {
+  list(
+    data = export_data(add_imputed_flags(result)),
+    imputations = vapply(result$recipes, describe_recipe, character(1)),
+    accuracy = imputation_accuracy(result),
+    row_ids = result$data[[ROW_ID]],
+    comment = clean_comment(comment),
+    exported_at = time,
+    context = context
   )
 }
 
