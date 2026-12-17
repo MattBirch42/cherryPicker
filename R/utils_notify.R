@@ -11,10 +11,16 @@ notify_error <- function(e) {
 
 #' @noRd
 notify_nothing_selected <- function() {
-  shiny::showNotification(
-    "No points selected. Click, box or lasso points on the plot first.",
-    type = "warning"
-  )
+  shiny::showNotification(NOTHING_SELECTED_MESSAGE, type = "warning")
+}
+
+NOTHING_SELECTED_MESSAGE <- "No points selected. Click, box or lasso points on the plot first."
+
+#' Warn that an export has nothing in it
+#' @param spec An `export_spec()`.
+#' @noRd
+notify_nothing_to_export <- function(spec) {
+  shiny::showNotification(spec$nothing_message, type = "warning")
 }
 
 #' @noRd

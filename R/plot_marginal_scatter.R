@@ -14,10 +14,14 @@
 #'   click and selection events can be told apart.
 #' @param ranges Optional zoom to start at: a list with `x` and/or `y`, each a
 #'   two-value axis range.
+#' @param bar_click_input Optional Shiny input id. When given, clicking a
+#'   histogram bar sends the row ids of the points in that bar to this input
+#'   (see `bar_click_js()`).
 #' @return A plotly object.
 #' @noRd
 make_marginal_scatter <- function(df, xvar, yvar, highlight_ids = NULL,
-                                  source = "scatterplot", ranges = NULL) {
+                                  source = "scatterplot", ranges = NULL,
+                                  bar_click_input = NULL) {
   hi <- selected_rows(df, highlight_ids)
   scatter <- plotly::plot_ly(
     data = df,
@@ -55,12 +59,43 @@ make_marginal_scatter <- function(df, xvar, yvar, highlight_ids = NULL,
   p$x$source <- source
   p <- plotly::event_register(p, "plotly_click")
   p <- plotly::event_register(p, "plotly_selected")
-  plotly::event_register(p, "plotly_relayout")
+  p <- plotly::event_register(p, "plotly_relayout")
+  if (!is.null(bar_click_input)) {
+    p <- htmlwidgets::onRender(p, bar_click_js(), data = list(input = bar_click_input))
+  }
+  p
 }
 
-# Position (0-based, as plotly counts) of the red highlight trace: after the
-# top histogram, the empty corner and the grey points.
+# Positions (0-based, as plotly counts) of the traces: the top histogram,
+# the empty corner, the grey points, the red highlighted points and the right
+# histogram.
 HIGHLIGHT_TRACE <- 3
+SCATTER_TRACES <- c(2, HIGHLIGHT_TRACE)
+
+#' JavaScript that reports clicks on histogram bars
+#'
+#' plotly reports a bar click with the positions of the bar's points in its
+#' trace (`pointNumbers`), which plotly's R events leave out. This handler
+#' turns them into row ids, using the histogram's `customdata`, and sends
+#' them to a Shiny input. The input id is stored on the plot so that redraws
+#' (which run this again) update it without adding a second listener.
+#' @noRd
+bar_click_js <- function() {
+  "function(el, x, data) {
+    el._cherryBarInput = data.input;
+    if (el._cherryBarListener) return;
+    el._cherryBarListener = true;
+    el.on('plotly_click', function(event) {
+      var bars = event.points.filter(function(p) {
+        return p.data.type === 'histogram' && Array.isArray(p.pointNumbers) && p.data.customdata;
+      });
+      if (bars.length === 0 || !window.Shiny) return;
+      var bar = bars[0];
+      var ids = bar.pointNumbers.map(function(i) { return bar.data.customdata[i]; });
+      Shiny.setInputValue(el._cherryBarInput, ids, {priority: 'event'});
+    });
+  }"
+}
 
 #' Arguments for a plotly "restyle" that redraws the red highlight trace
 #'
@@ -98,15 +133,20 @@ zoom_ranges <- function(event, current = list()) {
 
 #' Bare histogram of one column, for the edge of the scatter plot
 #'
+#' Carries the row ids as `customdata`, so a click on a bar can tell which
+#' rows it holds.
+#'
 #' @param axis `"x"` for the top histogram, `"y"` for the right one.
 #' @noRd
 marginal_histogram <- function(df, var, axis = c("x", "y")) {
   axis <- match.arg(axis)
   marker <- list(color = "lightgray", line = list(color = "darkgray", width = 1))
   h <- if (axis == "x") {
-    plotly::plot_ly(df, x = ~.data[[var]], type = "histogram", nbinsx = 30, marker = marker)
+    plotly::plot_ly(df, x = ~.data[[var]], type = "histogram", nbinsx = 30, marker = marker,
+                    customdata = ~.data[[ROW_ID]])
   } else {
-    plotly::plot_ly(df, y = ~.data[[var]], type = "histogram", nbinsy = 30, marker = marker)
+    plotly::plot_ly(df, y = ~.data[[var]], type = "histogram", nbinsy = 30, marker = marker,
+                    customdata = ~.data[[ROW_ID]])
   }
   hidden <- list(showticklabels = FALSE, title = "", showgrid = FALSE, zeroline = FALSE)
   plotly::layout(h, xaxis = hidden, yaxis = hidden)

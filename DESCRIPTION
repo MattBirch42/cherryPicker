@@ -1,7 +1,7 @@
 Package: cherryPicker
 Type: Package
 Title: Interactive Data Exploration and Point Selection with Shiny and Plotly
-Version: 0.3.0
+Version: 0.4.0
 Authors@R:
     person("Matt", "Birch",
            email = "your_email@example.com",
@@ -25,6 +25,7 @@ Imports:
     shiny,
     shinythemes,
     plotly,
+    htmlwidgets,
     stats,
     utils,
     tools,

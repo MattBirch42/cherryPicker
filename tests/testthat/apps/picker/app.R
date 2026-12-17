@@ -13,4 +13,4 @@ test_data <- data.frame(
   group = rep(c("a", "b"), 25)
 )
 
-run_app("picker", data = test_data, local = FALSE)
+run_app(data = test_data, local = FALSE)

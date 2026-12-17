@@ -21,14 +21,14 @@ test_that("selecting keeps the zoom", {
   skip_if_no_browser()
   app <- start_picker()
 
-  app$run_js("Plotly.relayout(document.getElementById('tool-scatter-plot'), {'xaxis.range': [10.5, 20.5]})")
+  app$run_js("Plotly.relayout(document.getElementById('picker-scatter-plot'), {'xaxis.range': [10.5, 20.5]})")
   app$wait_for_idle(duration = 1000)
 
   drag_everything(app)
   # only the ten points inside the zoomed range are selected
   expect_match(counter(app), "Selected: 10 / 50")
 
-  range <- app$get_js("document.getElementById('tool-scatter-plot').layout.xaxis.range")
+  range <- app$get_js("document.getElementById('picker-scatter-plot').layout.xaxis.range")
   expect_equal(unlist(range), c(10.5, 20.5))
 })
 
@@ -36,15 +36,75 @@ test_that("the zoom survives a redraw after removing points", {
   skip_if_no_browser()
   app <- start_picker()
 
-  app$run_js("Plotly.relayout(document.getElementById('tool-scatter-plot'), {'xaxis.range': [10.5, 20.5]})")
+  app$run_js("Plotly.relayout(document.getElementById('picker-scatter-plot'), {'xaxis.range': [10.5, 20.5]})")
   app$wait_for_idle(duration = 1000)
   drag_everything(app)
-  app$click("tool-remove-remove")
+  app$click("picker-remove-remove")
   app$wait_for_idle(duration = 1500)
 
   expect_match(counter(app), "Selected: 0 / 40")
-  range <- app$get_js("document.getElementById('tool-scatter-plot').layout.xaxis.range")
+  range <- app$get_js("document.getElementById('picker-scatter-plot').layout.xaxis.range")
   expect_equal(unlist(range), c(10.5, 20.5))
+})
+
+test_that("clicking a histogram bar selects its points, and again deselects them", {
+  skip_if_no_browser()
+  app <- start_picker()
+
+  # the top histogram's bar holding x = 15, clicked at half the height of one point
+  bar <- app$get_js("(() => {
+    const gd = document.getElementById('picker-scatter-plot');
+    const xa = gd._fullLayout.xaxis, ya = gd._fullLayout.yaxis;
+    const r = gd.getBoundingClientRect();
+    const bin = gd.calcdata[0].find(b => b.p0 <= 15 && 15 < b.p1);
+    return {x: r.left + xa._offset + xa.l2p(15), y: r.top + ya._offset + ya.l2p(0.5), n: bin.s};
+  })()")
+  click_at <- function() {
+    mouse(app, "mouseMoved", bar$x, bar$y)
+    app$wait_for_idle(duration = 300)
+    mouse(app, "mousePressed", bar$x, bar$y)
+    mouse(app, "mouseReleased", bar$x, bar$y)
+    app$wait_for_idle(duration = 1000)
+  }
+
+  click_at()
+  expect_gt(bar$n, 0)
+  expect_match(counter(app), sprintf("Selected: %d / 50", bar$n))
+  red <- app$get_js("document.getElementById('picker-scatter-plot').data[3].customdata")
+  expect_true(15 %in% unlist(red))
+
+  click_at()
+  expect_match(counter(app), "Selected: 0 / 50")
+})
+
+test_that("the Statistics tab shows the effect of removals made on the Picker tab", {
+  skip_if_no_browser()
+  app <- start_picker()
+
+  app$run_js("Plotly.relayout(document.getElementById('picker-scatter-plot'), {'xaxis.range': [40.5, 50.5]})")
+  app$wait_for_idle(duration = 1000)
+  drag_everything(app)
+  app$click("picker-remove-remove")
+  app$wait_for_idle(duration = 1000)
+
+  # a real click on the tab
+  app$click(selector = "a[data-value='stats']")
+  app$wait_for_idle(duration = 1500)
+  expect_true(app$get_js("document.getElementById('stats-stats-stats').offsetParent !== null"))
+  expect_false(app$get_js("document.getElementById('picker-remove-remove').offsetParent !== null"))
+
+  note <- app$get_text("#stats-table-note")
+  expect_match(note, "Full data: 50 rows")
+  expect_match(note, "10 rows removed")
+  table <- app$get_text("#stats-table-table")
+  # x is 1..50: mean 25.5 before, 20.5 after removing 41..50
+  expect_match(table, "25.5")
+  expect_match(table, "20.5")
+
+  # back on the picker, the plot is still there
+  app$click(selector = "a[data-value='picker']")
+  app$wait_for_idle(duration = 1000)
+  expect_match(counter(app), "Selected: 0 / 40")
 })
 
 test_that("remove mode deselects with a box", {
@@ -54,7 +114,7 @@ test_that("remove mode deselects with a box", {
   drag_everything(app)
   expect_match(counter(app), "Selected: 50 / 50")
 
-  app$set_inputs(`tool-scatter-mode` = "remove")
+  app$set_inputs(`picker-scatter-mode` = "remove")
   drag_everything(app)
   expect_match(counter(app), "Selected: 0 / 50")
 })

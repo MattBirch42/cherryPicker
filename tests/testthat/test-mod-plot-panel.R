@@ -58,7 +58,9 @@ test_that("the variable picker UI preselects the first columns when given choice
 
 # Simulate the browser reporting a plot event with the given row ids.
 send_plot_event <- function(session, event, ids, source = "scatter-plot") {
-  value <- jsonlite::toJSON(lapply(ids, function(id) list(customdata = id)), auto_unbox = TRUE)
+  # curve 2 is the grey scatter points
+  value <- jsonlite::toJSON(lapply(ids, function(id) list(curveNumber = 2, customdata = id)),
+                           auto_unbox = TRUE)
   do.call(session$setInputs, stats::setNames(list(value), paste0(event, "-", source)))
 }
 
@@ -87,6 +89,29 @@ test_that("box select adds or removes points depending on the mode; clicks toggl
     expect_null(sel$ids())
     send_plot_event(session, "plotly_click", 4)
     expect_equal(sel$ids(), 4)
+  })
+})
+
+test_that("clicking a histogram bar selects its points, and clicking again deselects them", {
+  data <- shiny::reactiveVal(df)
+  shiny::testServer(scatter_server(data), {
+    # the plot sends bar clicks to this module's input
+    expect_match(output$`scatter-plot`, "scatter-bar_click", fixed = TRUE)
+
+    session$setInputs(`scatter-bar_click` = list(2, 3))
+    expect_equal(sel$ids(), c(2, 3))
+    # partly selected: the rest are added
+    sel$remove(3)
+    session$setInputs(`scatter-bar_click` = list(2, 3))
+    expect_setequal(sel$ids(), c(2, 3))
+    # all selected: they are deselected
+    session$setInputs(`scatter-bar_click` = list(2, 3))
+    expect_null(sel$ids())
+
+    # plotly's own click event for a bar is ignored (curve 0: top histogram)
+    value <- jsonlite::toJSON(list(list(curveNumber = 0, customdata = 5)), auto_unbox = TRUE)
+    session$setInputs(`plotly_click-scatter-plot` = value)
+    expect_null(sel$ids())
   })
 })
 

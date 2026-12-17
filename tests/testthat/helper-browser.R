@@ -20,18 +20,18 @@ start_picker <- function(env = parent.frame()) {
     width = 1300, height = 1000, load_timeout = 60000
   )
   withr::defer(app$stop(), envir = env)
-  app$set_inputs(`tool-vars-x` = "x", `tool-vars-y` = "y", wait_ = FALSE)
-  app$wait_for_js("document.querySelector('#tool-scatter-plot .nsewdrag[data-subplot=\"xy2\"]') !== null")
+  app$set_inputs(`picker-vars-x` = "x", `picker-vars-y` = "y", wait_ = FALSE)
+  app$wait_for_js("document.querySelector('#picker-scatter-plot .nsewdrag[data-subplot=\"xy2\"]') !== null")
   app$wait_for_idle(duration = 500)
   app
 }
 
-counter <- function(app) app$get_text("#tool-counter-counter")
+counter <- function(app) app$get_text("#picker-counter-counter")
 
 # Page coordinates of the scatter plot's drawing area
 scatter_area <- function(app) {
   app$get_js("(() => {
-    const el = document.querySelector('#tool-scatter-plot .nsewdrag[data-subplot=\"xy2\"]');
+    const el = document.querySelector('#picker-scatter-plot .nsewdrag[data-subplot=\"xy2\"]');
     el.scrollIntoView({block: 'center'});
     const r = el.getBoundingClientRect();
     return {left: r.left, top: r.top, right: r.right, bottom: r.bottom};
@@ -41,7 +41,7 @@ scatter_area <- function(app) {
 # Page coordinates of a data point on the scatter plot
 point_position <- function(app, x, y) {
   app$get_js(sprintf("(() => {
-    const gd = document.getElementById('tool-scatter-plot');
+    const gd = document.getElementById('picker-scatter-plot');
     const xa = gd._fullLayout.xaxis, ya = gd._fullLayout.yaxis2;
     const r = gd.getBoundingClientRect();
     return {x: r.left + xa._offset + xa.l2p(%s), y: r.top + ya._offset + ya.l2p(%s)};

@@ -7,17 +7,17 @@ write_csv <- function(df) {
 # Simulate the browser reporting a lasso selection of the given row ids.
 lasso <- function(session, ids) {
   event <- jsonlite::toJSON(lapply(ids, function(id) list(customdata = id)), auto_unbox = TRUE)
-  args <- stats::setNames(list(event), "plotly_selected-tool-scatter-plot")
+  args <- stats::setNames(list(event), "plotly_selected-picker-scatter-plot")
   do.call(session$setInputs, args)
 }
 
 click <- function(session, id) {
-  event <- jsonlite::toJSON(list(list(customdata = id)), auto_unbox = TRUE)
-  args <- stats::setNames(list(event), "plotly_click-tool-scatter-plot")
+  event <- jsonlite::toJSON(list(list(curveNumber = 2, customdata = id)), auto_unbox = TRUE)
+  args <- stats::setNames(list(event), "plotly_click-picker-scatter-plot")
   do.call(session$setInputs, args)
 }
 
-counter_text <- function(output) as.character(output[["tool-counter-counter"]]$html)
+counter_text <- function(output) as.character(output[["picker-counter-counter"]]$html)
 
 local_options <- function(env = new.env()) app_options(local = TRUE, export_env = env)
 
@@ -41,12 +41,12 @@ test_that("the page has no duplicate input ids in any mode", {
 
 test_that("Export to R is offered only when running locally", {
   local <- as.character(app_ui(picker_tool(), options = local_options()))
-  expect_match(local, 'id="tool-export_r-open"')
-  expect_match(local, 'id="tool-export_csv-open"')
+  expect_match(local, 'id="picker-export_r-open"')
+  expect_match(local, 'id="picker-export_csv-open"')
 
   hosted <- as.character(app_ui(picker_tool(), options = app_options(local = FALSE)))
-  expect_no_match(hosted, "tool-export_r-open")
-  expect_match(hosted, 'id="tool-export_csv-open"')
+  expect_no_match(hosted, "picker-export_r-open")
+  expect_match(hosted, 'id="picker-export_csv-open"')
 })
 
 test_that("upload, select, filter, export and re-upload work together", {
@@ -57,44 +57,44 @@ test_that("upload, select, filter, export and re-upload work together", {
 
   shiny::testServer(app_server(picker_tool(), options = local_options(env)), {
     session$setInputs(`data-header` = TRUE, `data-file` = list(name = "first.csv", datapath = first))
-    session$setInputs(`tool-vars-x` = "a", `tool-vars-y` = "b")
-    expect_match(output[["tool-scatter-plot"]], "scattergl")
+    session$setInputs(`picker-vars-x` = "a", `picker-vars-y` = "b")
+    expect_match(output[["picker-scatter-plot"]], "scattergl")
 
     lasso(session, c(2, 8))
     expect_match(counter_text(output), "Selected: 2 / 10")
-    expect_match(output[["tool-table-table"]], ">\\s*18\\s*</td>")
+    expect_match(output[["picker-table-table"]], ">\\s*18\\s*</td>")
 
     # export to R, twice, with comments
-    session$setInputs(`tool-export_r-open` = 1)
-    session$setInputs(`tool-export_r-comment` = "two points", `tool-export_r-confirm` = 1)
+    session$setInputs(`picker-export_r-open` = 1)
+    session$setInputs(`picker-export_r-comment` = "two points", `picker-export_r-confirm` = 1)
 
     # filtering hides row 8, so it is no longer counted or exported
     session$setInputs(`filter-open` = 1)
     session$setInputs(`filter-filter_1_1` = c(1, 5), `filter-apply` = 1)
     expect_match(counter_text(output), "Selected: 1 / 5")
-    session$setInputs(`tool-export_r-open` = 2)
-    session$setInputs(`tool-export_r-comment` = "after filter", `tool-export_r-confirm` = 2)
+    session$setInputs(`picker-export_r-open` = 2)
+    session$setInputs(`picker-export_r-comment` = "after filter", `picker-export_r-confirm` = 2)
 
     # export to CSV
-    session$setInputs(`tool-export_csv-open` = 1)
-    session$setInputs(`tool-export_csv-folder` = folder, `tool-export_csv-file_name` = "x.csv",
-                      `tool-export_csv-save` = 1)
+    session$setInputs(`picker-export_csv-open` = 1)
+    session$setInputs(`picker-export_csv-folder` = folder, `picker-export_csv-file_name` = "x.csv",
+                      `picker-export_csv-save` = 1)
 
     # clearing filters brings row 8 back, still selected
     session$setInputs(`filter-clear` = 1)
     expect_match(counter_text(output), "Selected: 2 / 10")
 
     # removing hides the selected rows from everything and clears the selection
-    session$setInputs(`tool-remove-remove` = 1)
+    session$setInputs(`picker-remove-remove` = 1)
     expect_match(counter_text(output), "Selected: 0 / 8")
 
     lasso(session, c(1, 8))   # row 8 is gone, so only row 1 counts
     expect_match(counter_text(output), "Selected: 1 / 8")
-    session$setInputs(`tool-remove-remove` = 2)
+    session$setInputs(`picker-remove-remove` = 2)
     expect_match(counter_text(output), "Selected: 0 / 7")
 
     # undo brings back the last removal only
-    session$setInputs(`tool-remove-undo` = 1)
+    session$setInputs(`picker-remove-undo` = 1)
     expect_match(counter_text(output), "Selected: 0 / 8")
 
     # clicking a selected point deselects it
@@ -103,17 +103,17 @@ test_that("upload, select, filter, export and re-upload work together", {
     expect_match(counter_text(output), "Selected: 1 / 8")
 
     # restoring brings every removed row back
-    session$setInputs(`tool-remove-restore` = 1)
+    session$setInputs(`picker-remove-restore` = 1)
     expect_match(counter_text(output), "Selected: 1 / 10")
 
     # a new file starts with no selection and nothing removed
     lasso(session, 4)
-    session$setInputs(`tool-remove-remove` = 3)
+    session$setInputs(`picker-remove-remove` = 3)
     session$setInputs(`data-file` = list(name = "second.csv", datapath = second))
     expect_match(counter_text(output), "Selected: 0 / 5")
 
     lasso(session, 3)
-    session$setInputs(`tool-clear` = 1)
+    session$setInputs(`picker-clear` = 1)
     expect_match(counter_text(output), "Selected: 0 / 5")
   })
 
@@ -140,9 +140,9 @@ test_that("preloaded mode shows the data straight away and records its name", {
                                options = local_options(env), data_name = "mtcars"), {
     session$flushReact()
     expect_match(counter_text(output), "Selected: 0 / 32")
-    session$setInputs(`tool-vars-x` = "mpg", `tool-vars-y` = "wt")
+    session$setInputs(`picker-vars-x` = "mpg", `picker-vars-y` = "wt")
     lasso(session, 1)
-    session$setInputs(`tool-export_r-open` = 1, `tool-export_r-confirm` = 1)
+    session$setInputs(`picker-export_r-open` = 1, `picker-export_r-confirm` = 1)
   })
   expect_equal(env[[EXPORT_OBJECT_NAME]][[1]]$context$dataset, "mtcars")
 })

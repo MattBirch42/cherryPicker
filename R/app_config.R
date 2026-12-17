@@ -31,6 +31,14 @@ EXPORT_OBJECT_NAME <- "cherry_picker_output_list"
 # File name suggested by "Export to CSV".
 CSV_DEFAULT_NAME <- "cherry_picker_selections.csv"
 
+# Name of the list that the Statistics tab's "Export to R" adds tables to,
+# and the file name its "Export to CSV" suggests.
+STATS_EXPORT_OBJECT_NAME <- "cherry_picker_stats_list"
+STATS_CSV_DEFAULT_NAME <- "cherry_picker_stats.csv"
+
+# Variables chosen when the Statistics tab first shows a dataset.
+STATS_DEFAULT_VARIABLES <- 3
+
 # Most rows shown in the selected-rows table under the plot. Exports always
 # include every selected row.
 SELECTED_TABLE_MAX_ROWS <- 500

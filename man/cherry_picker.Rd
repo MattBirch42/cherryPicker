@@ -19,8 +19,9 @@ A Shiny app object. It starts when printed, so calling
 Explore a dataset you already have in R with the Cherry Picker app: choose
 two columns, click, box or lasso points on the scatter plot to select them,
 see their full rows in a table, export them to your R session or to CSV,
-and remove them from the session (and restore them). See \code{\link[=run_app]{run_app()}} for
-details.
+and remove them from the session (and restore them). The Statistics tab
+compares descriptive statistics before and after removals. See
+\code{\link[=run_app]{run_app()}} for details.
 }
 \examples{
 \dontrun{

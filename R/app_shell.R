@@ -1,22 +1,27 @@
-# The shell is the frame every tool runs in: title, data loading, filtering,
-# footer and styling. It hands the tool its data and leaves the rest to it.
+# The shell is the frame the tools run in: title, data loading, filtering,
+# removed rows, tabs, footer and styling. It hands each tool its data and
+# leaves the rest to it.
 #
-#   data source -> filter -> tool
-#   (raw data)     (filtered data)
+#   data source -> filter -> removals -> each tool (one tab per tool)
+#   (raw)          (filtered)  (working)
+#
+# Removals are shared, so rows removed on one tab are gone on every tab.
+# Each tool's ids are namespaced by the tool's id (e.g. "picker-scatter").
 
-#' Build a Shiny app for a tool
+#' Build a Shiny app for one or more tools
 #'
-#' @param tool A `cherry_tool` (see `new_tool()`).
+#' @param tools A `cherry_tool` (see `new_tool()`) or a list of them. With
+#'   several, each gets a tab.
 #' @param data Optional data frame. If given, the app starts with it and does
 #'   not offer uploads.
 #' @param options App options, see `app_options()`.
 #' @param data_name Name recorded for `data` in exports.
 #' @return A Shiny app object.
 #' @noRd
-build_app <- function(tool, data = NULL, options = app_options(), data_name = NULL) {
+build_app <- function(tools, data = NULL, options = app_options(), data_name = NULL) {
   shiny::shinyApp(
-    ui = app_ui(tool, preloaded = !is.null(data), options = options),
-    server = app_server(tool, preloaded_data = data, options = options, data_name = data_name)
+    ui = app_ui(tools, preloaded = !is.null(data), options = options),
+    server = app_server(tools, preloaded_data = data, options = options, data_name = data_name)
   )
 }
 
@@ -33,43 +38,88 @@ app_options <- function(local = interactive(), export_env = if (local) globalenv
   list(local = local, export_env = export_env, detect_dates = detect_dates)
 }
 
+#' A single tool or a list of tools, as a list
 #' @noRd
-app_ui <- function(tool, preloaded = FALSE, options = app_options()) {
-  tool_ui <- tool$ui("tool", options)
+as_tool_list <- function(tools) {
+  if (inherits(tools, "cherry_tool")) tools <- list(tools)
+  stopifnot(length(tools) > 0, all(vapply(tools, inherits, logical(1), "cherry_tool")))
+  ids <- vapply(tools, `[[`, character(1), "id")
+  if (anyDuplicated(ids)) stop("Each tool can only be added once.", call. = FALSE)
+  stats::setNames(tools, ids)
+}
+
+#' The app's title: the first tool's
+#' @noRd
+app_title <- function(tools) {
+  as_tool_list(tools)[[1]]$title
+}
+
+#' @noRd
+app_ui <- function(tools, preloaded = FALSE, options = app_options()) {
+  tools <- as_tool_list(tools)
+  parts <- lapply(tools, function(tool) tool$ui(tool$id, options))
+
+  if (length(tools) == 1) {
+    sidebar <- parts[[1]]$sidebar
+    main <- parts[[1]]$main
+  } else {
+    # every tool's sidebar is on the page; only the open tab's is shown
+    sidebar <- lapply(names(tools), function(id) {
+      shiny::conditionalPanel(sprintf("input.tab === '%s'", id), parts[[id]]$sidebar)
+    })
+    main <- do.call(shiny::tabsetPanel, c(
+      list(id = "tab"),
+      unname(lapply(names(tools), function(id) {
+        shiny::tabPanel(tools[[id]]$tab_label, value = id,
+                        shiny::div(style = "margin-top: 15px;", parts[[id]]$main))
+      }))
+    ))
+  }
+
+  title <- app_title(tools)
   shiny::fluidPage(
     theme = shinythemes::shinytheme("flatly"),
     shiny::tags$head(shiny::includeCSS(app_file("www", "cherrypicker.css"))),
-    shiny::titlePanel(tool$title),
+    shiny::titlePanel(title),
     shiny::sidebarLayout(
       shiny::sidebarPanel(
         mod_data_source_ui("data", preloaded = preloaded),
         mod_filter_ui("filter", compact = preloaded),
-        tool_ui$sidebar
+        sidebar
       ),
       shiny::mainPanel(
-        tool_ui$main,
-        footer_ui(tool$title, preloaded)
+        main,
+        footer_ui(title, preloaded)
       )
     )
   )
 }
 
-#' Server for a tool inside the shell
+#' Server for the tools inside the shell
 #'
-#' The tool's server receives `data`, a list of reactives:
-#' `raw` (as loaded), `filtered` (after filters), `filters` (the filters
-#' removing rows) and `name` (the dataset's name).
+#' Each tool's server receives `data`, a list (see `new_tool()`).
 #' @noRd
-app_server <- function(tool, preloaded_data = NULL, options = app_options(), data_name = NULL) {
+app_server <- function(tools, preloaded_data = NULL, options = app_options(), data_name = NULL) {
+  tools <- as_tool_list(tools)
   function(input, output, session) {
     source <- mod_data_source_server("data", preloaded_data, data_name = data_name,
                                      detect_dates = !isFALSE(options$detect_dates))
     filter <- mod_filter_server("filter", source$data, warn_large = is.null(preloaded_data))
-    tool$server(
-      "tool",
-      list(raw = source$data, filtered = filter$data, filters = filter$applied, name = source$name),
-      options
+
+    removals <- new_removals()
+    # row ids restart at 1 for every file, so a new dataset starts with
+    # nothing removed
+    shiny::observeEvent(source$data(), removals$reset())
+
+    data <- list(
+      raw = source$data,
+      filtered = filter$data,
+      working = removals$apply(filter$data),
+      removals = removals,
+      filters = filter$applied,
+      name = source$name
     )
+    for (tool in tools) tool$server(tool$id, data, options)
   }
 }
 

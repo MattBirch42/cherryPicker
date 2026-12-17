@@ -1,8 +1,10 @@
 #' Remove and restore rows module
 #'
-#' - "Remove Selected Data from Session" hides the selected rows from the rest
-#'   of the tool (plot, counter, table, exports) and clears the selection.
-#'   Rows are kept, not deleted; each removal is remembered as a batch.
+#' The buttons for the shared removals (see `new_removals()`):
+#'
+#' - "Remove Selected Data from Session" hides the selected rows from every
+#'   tab (plot, counter, table, exports, statistics) and clears the
+#'   selection. Rows are kept, not deleted; each removal is one batch.
 #' - "Undo Last Removal" brings back the most recent batch.
 #' - "Restore Original Data" brings back every removed row.
 #' - "View removed rows" lists the removed rows.
@@ -30,26 +32,18 @@ mod_remove_rows_ui <- function(id) {
 
 #' @param data Reactive data frame (with `ROW_ID`), before removals.
 #' @param selection Shared selection from `new_selection()`.
-#' @return A list with `data`, a reactive returning `data()` without the
-#'   removed rows; `removed`, a reactive returning the removed row ids; and
-#'   `reset()`, which forgets all removals without a message (for a new
-#'   dataset).
+#' @param removals Shared removals from `new_removals()`.
 #' @noRd
-mod_remove_rows_server <- function(id, data, selection) {
+mod_remove_rows_server <- function(id, data, selection, removals) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
-    batches <- shiny::reactiveVal(list())
-    removed <- shiny::reactive({
-      ids <- unlist(batches())
-      if (length(ids) == 0) NULL else ids
-    })
 
     shiny::observeEvent(input$remove, {
       shiny::req(data())
       # only rows the user can currently see can be removed
       ids <- intersect(selection$ids(), data()[[ROW_ID]])
       if (length(ids) == 0) return(notify_nothing_selected())
-      batches(c(batches(), list(ids)))
+      removals$remove(ids)
       selection$clear()
       shiny::showNotification(
         sprintf("Removed %s. Use Undo or Restore to bring them back.", rows_label(length(ids))),
@@ -58,24 +52,20 @@ mod_remove_rows_server <- function(id, data, selection) {
     })
 
     shiny::observeEvent(input$undo, {
-      b <- batches()
-      if (length(b) == 0) return(notify_nothing_removed())
-      batches(b[-length(b)])
-      shiny::showNotification(
-        sprintf("Brought back %s.", rows_label(length(b[[length(b)]]))),
-        type = "message"
-      )
+      ids <- removals$undo()
+      if (length(ids) == 0) return(notify_nothing_removed())
+      shiny::showNotification(sprintf("Brought back %s.", rows_label(length(ids))),
+                              type = "message")
     })
 
     shiny::observeEvent(input$restore, {
-      n <- length(removed())
-      if (n == 0) return(notify_nothing_removed())
-      batches(list())
-      shiny::showNotification(sprintf("Restored %s.", rows_label(n)), type = "message")
+      ids <- removals$restore()
+      if (length(ids) == 0) return(notify_nothing_removed())
+      shiny::showNotification(sprintf("Restored %s.", rows_label(length(ids))), type = "message")
     })
 
     output$status <- shiny::renderUI({
-      n <- length(removed())
+      n <- length(removals$removed())
       if (n == 0) return(NULL)
       shiny::helpText(
         sprintf("%s removed from this session. ", rows_label(n)),
@@ -97,11 +87,11 @@ mod_remove_rows_server <- function(id, data, selection) {
 
     removed_view <- shiny::reactive({
       shiny::req(data())
-      display_rows(selected_rows(data(), removed()))
+      display_rows(selected_rows(data(), removals$removed()))
     })
     output$removed_note <- shiny::renderUI({
       v <- removed_view()
-      hidden <- length(removed()) - v$total
+      hidden <- length(removals$removed()) - v$total
       notes <- c(
         if (v$total > nrow(v$data)) sprintf("Showing the first %d of %d.", nrow(v$data), v$total),
         if (hidden > 0) sprintf("%s also hidden by the current filters.", rows_label(hidden))
@@ -115,15 +105,6 @@ mod_remove_rows_server <- function(id, data, selection) {
         v$data
       },
       rownames = TRUE, striped = TRUE, hover = TRUE, spacing = "s"
-    )
-
-    list(
-      data = shiny::reactive({
-        shiny::req(data())
-        drop_rows(data(), removed())
-      }),
-      removed = removed,
-      reset = function() batches(list())
     )
   })
 }

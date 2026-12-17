@@ -1,9 +1,10 @@
 #' "Export to R" module
 #'
-#' A button that opens a dialog asking for an optional comment, then adds the
-#' selected rows and the comment to the export list in the R session (see
-#' `fct_export.R`). Each export is stored at once, so it is kept even if the
-#' app is closed abruptly.
+#' A button that opens a dialog asking for an optional comment, then adds an
+#' entry to an export list in the R session (see `fct_export.R`). What is
+#' exported, and to which list, is set by an `export_spec()`: selected rows
+#' by default, or a statistics table. Each export is stored at once, so it is
+#' kept even if the app is closed abruptly.
 #'
 #' @param id Module id.
 #' @noRd
@@ -14,31 +15,34 @@ mod_export_r_ui <- function(id) {
   )
 }
 
-#' @param rows Reactive data frame of the selected rows (with `ROW_ID`).
+#' @param content Reactive returning what to export: the selected rows (with
+#'   `ROW_ID`) for the default spec.
 #' @param env Environment the export list lives in, normally the global
 #'   environment of the R session.
 #' @param context Reactive returning an `export_context()`, stored with each
 #'   export.
+#' @param spec An `export_spec()`.
 #' @noRd
-mod_export_r_server <- function(id, rows, env, context = shiny::reactive(NULL)) {
+mod_export_r_server <- function(id, content, env, context = shiny::reactive(NULL),
+                                spec = rows_export_spec()) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
     shiny::observeEvent(input$open, {
-      n <- nrow(rows())
-      if (n == 0) return(notify_nothing_selected())
-      number <- tryCatch(next_export_number(env), error = notify_error)
+      x <- content()
+      if (spec$size(x) == 0) return(notify_nothing_to_export(spec))
+      number <- tryCatch(next_export_number(env, spec$object_name), error = notify_error)
       if (is.null(number)) return()
 
       shiny::showModal(shiny::modalDialog(
-        title = "Export selected rows to R",
+        title = sprintf("Export %s to R", spec$what),
         shiny::p(shiny::HTML(sprintf(
-          "%s will be added to <code>%s</code> as selection %d.",
-          rows_label(n), EXPORT_OBJECT_NAME, number
+          "%s will be added to <code>%s</code> as %s %d.",
+          spec$describe(x), spec$object_name, spec$item, number
         ))),
         shiny::textAreaInput(
           ns("comment"), "Comment (optional)",
-          placeholder = "Why were these rows picked?",
+          placeholder = "Notes to keep with this export",
           width = "100%", rows = 3
         ),
         footer = shiny::tagList(
@@ -50,15 +54,27 @@ mod_export_r_server <- function(id, rows, env, context = shiny::reactive(NULL)) 
     })
 
     shiny::observeEvent(input$confirm, {
-      entry <- new_export_entry(rows(), input$comment, context = context())
-      number <- tryCatch(add_export(entry, env), error = notify_error)
+      x <- content()
+      # the content can change while the dialog is open
+      if (spec$size(x) == 0) {
+        shiny::removeModal()
+        return(notify_nothing_to_export(spec))
+      }
+      entry <- spec$new_entry(x, input$comment, context())
+      number <- tryCatch(add_export(entry, env, spec$object_name), error = notify_error)
       if (is.null(number)) return()
       shiny::removeModal()
       shiny::showNotification(
-        sprintf("Added selection %d (%s) to %s.",
-                number, rows_label(nrow(entry$data)), EXPORT_OBJECT_NAME),
+        sprintf("Added %s %d (%s) to %s.",
+                spec$item, number, tolower_first(spec$describe(x)), spec$object_name),
         type = "message"
       )
     })
   })
+}
+
+#' Lower-case the first letter, for descriptions used mid-sentence
+#' @noRd
+tolower_first <- function(x) {
+  paste0(tolower(substr(x, 1, 1)), substring(x, 2))
 }

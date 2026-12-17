@@ -5,7 +5,7 @@
 \title{Launch a cherryPicker app}
 \usage{
 run_app(
-  tool = "picker",
+  tools = DEFAULT_TOOLS,
   data = NULL,
   local = interactive(),
   detect_dates = TRUE,
@@ -13,8 +13,9 @@ run_app(
 )
 }
 \arguments{
-\item{tool}{Which app to run. Currently only \code{"picker"}, the Cherry Picker
-scatter plot.}
+\item{tools}{Which tools to show, one tab each, in order: \code{"picker"} (the
+scatter plot) and \code{"stats"} (the statistics table). Both by default;
+\code{"picker"} alone gives the picker without tabs.}
 
 \item{data}{Optional dataset (data.frame, tibble, tsibble, etc.).}
 
@@ -42,7 +43,8 @@ app starts with that dataset.
 \section{Selecting points}{
 
 Drag on the plot to box-select points (lasso is in the plot toolbar);
-click a point to select it, or click a red point to deselect it. Choose
+click a point to select it, or click a red point to deselect it. Click a
+histogram bar to select all its points, and again to deselect them. Choose
 "Remove from selection" above the plot to make box and lasso deselect.
 }
 
@@ -65,6 +67,18 @@ browser.
 }
 }
 
+\section{Statistics tab}{
+
+Choose numeric columns and statistics (counts, mean, median, quartiles,
+spread, skewness, excess kurtosis and three outlier counts; hover over a
+statistic for its definition). The table shows each statistic for the
+full data (after filters) and, once points have been removed on the
+Picker tab, after removals, with the change. "Export to R" adds the table
+and an optional comment to \code{cherry_picker_stats_list}: each element holds
+\code{table}, \code{comment}, \code{exported_at} and \code{context}. "Export to CSV" suggests
+\code{cherry_picker_stats.csv}.
+}
+
 \section{Dates}{
 
 Text columns are converted to dates (or date-times) only when every value
@@ -78,11 +92,15 @@ columns were converted. Set \code{detect_dates = FALSE} to keep text as text.
 run_app()
 
 # with your own data
+run_app(data = mtcars)
+
+# the picker alone, without the Statistics tab
 run_app("picker", data = mtcars)
 
 # after exporting to R and closing the app
 cherry_picker_output_list[[1]]$data
 cherry_picker_output_list[[1]]$comment
 cherry_picker_output_list[[1]]$context
+cherry_picker_stats_list[[1]]$table
 }
 }

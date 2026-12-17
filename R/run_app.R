@@ -7,7 +7,8 @@
 #'
 #' @section Selecting points:
 #' Drag on the plot to box-select points (lasso is in the plot toolbar);
-#' click a point to select it, or click a red point to deselect it. Choose
+#' click a point to select it, or click a red point to deselect it. Click a
+#' histogram bar to select all its points, and again to deselect them. Choose
 #' "Remove from selection" above the plot to make box and lasso deselect.
 #'
 #' @section Exporting selections:
@@ -26,13 +27,24 @@
 #'   are never overwritten. When hosted, the file is downloaded through the
 #'   browser.
 #'
+#' @section Statistics tab:
+#' Choose numeric columns and statistics (counts, mean, median, quartiles,
+#' spread, skewness, excess kurtosis and three outlier counts; hover over a
+#' statistic for its definition). The table shows each statistic for the
+#' full data (after filters) and, once points have been removed on the
+#' Picker tab, after removals, with the change. "Export to R" adds the table
+#' and an optional comment to `cherry_picker_stats_list`: each element holds
+#' `table`, `comment`, `exported_at` and `context`. "Export to CSV" suggests
+#' `cherry_picker_stats.csv`.
+#'
 #' @section Dates:
 #' Text columns are converted to dates (or date-times) only when every value
 #' reads as one and contains a 4-digit year; a notification says which
 #' columns were converted. Set `detect_dates = FALSE` to keep text as text.
 #'
-#' @param tool Which app to run. Currently only `"picker"`, the Cherry Picker
-#'   scatter plot.
+#' @param tools Which tools to show, one tab each, in order: `"picker"` (the
+#'   scatter plot) and `"stats"` (the statistics table). Both by default;
+#'   `"picker"` alone gives the picker without tabs.
 #' @param data Optional dataset (data.frame, tibble, tsibble, etc.).
 #' @param local Whether the app runs on your own computer. Locally, selections
 #'   can be exported straight to your R session and CSVs saved to a folder you
@@ -51,14 +63,18 @@
 #' run_app()
 #'
 #' # with your own data
+#' run_app(data = mtcars)
+#'
+#' # the picker alone, without the Statistics tab
 #' run_app("picker", data = mtcars)
 #'
 #' # after exporting to R and closing the app
 #' cherry_picker_output_list[[1]]$data
 #' cherry_picker_output_list[[1]]$comment
 #' cherry_picker_output_list[[1]]$context
+#' cherry_picker_stats_list[[1]]$table
 #' }
-run_app <- function(tool = "picker", data = NULL, local = interactive(),
+run_app <- function(tools = DEFAULT_TOOLS, data = NULL, local = interactive(),
                     detect_dates = TRUE,
                     data_name = if (!is.null(data)) deparse1(substitute(data))) {
   if (isTRUE(local) && !interactive()) {
@@ -69,7 +85,7 @@ run_app <- function(tool = "picker", data = NULL, local = interactive(),
     )
   }
   build_app(
-    get_tool(tool),
+    get_tools(tools),
     data = data,
     options = app_options(local = local, detect_dates = detect_dates),
     data_name = data_name
@@ -81,8 +97,9 @@ run_app <- function(tool = "picker", data = NULL, local = interactive(),
 #' Explore a dataset you already have in R with the Cherry Picker app: choose
 #' two columns, click, box or lasso points on the scatter plot to select them,
 #' see their full rows in a table, export them to your R session or to CSV,
-#' and remove them from the session (and restore them). See [run_app()] for
-#' details.
+#' and remove them from the session (and restore them). The Statistics tab
+#' compares descriptive statistics before and after removals. See
+#' [run_app()] for details.
 #'
 #' @param df A dataset (data.frame, tibble, tsibble, etc.) to explore.
 #' @param detect_dates Whether to convert date-like text columns to dates.
@@ -98,12 +115,11 @@ run_app <- function(tool = "picker", data = NULL, local = interactive(),
 #' cherry_picker_output_list
 #' }
 cherry_picker <- function(df, detect_dates = TRUE) {
-  run_app("picker", data = df, detect_dates = detect_dates,
-          data_name = deparse1(substitute(df)))
+  run_app(data = df, detect_dates = detect_dates, data_name = deparse1(substitute(df)))
 }
 
 # Kept so existing deployments that call cherryPicker:::run_cherry_picker()
 # keep working. New code should use run_app().
 run_cherry_picker <- function() {
-  run_app("picker")
+  run_app()
 }

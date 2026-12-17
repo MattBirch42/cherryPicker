@@ -1,3 +1,30 @@
+# cherryPicker 0.4.0
+
+## New features
+
+* New Statistics tab. Choose numeric columns (a searchable dropdown) and
+  statistics (one list with Select all / Clear all, and a definition on hover): data points,
+  n, missing, mean, median, min, Q1, Q3, max, IQR, standard deviation,
+  variance, skewness, excess kurtosis, and outlier counts by the IQR rule,
+  robust z-score (median/MAD) and z-score. The table compares the full data
+  (after filters) with the data after rows removed on the Picker tab.
+* The statistics table can be exported to R, with an optional comment, as a
+  new element of `cherry_picker_stats_list`, or saved as CSV
+  (`cherry_picker_stats.csv` suggested).
+* `run_app()` and `cherry_picker()` open both tabs. `run_app("picker")`
+  still gives the picker alone. The `tool` argument is now `tools`.
+
+* Clicking a bar of either histogram selects all the points in it again;
+  clicking it once more deselects them.
+
+## Internal
+
+* Removed rows are shared state (`new_removals()`), held by the shell, so
+  every tab sees the same removals.
+* The export modules take an "export spec" describing what is exported, so
+  rows and statistics tables share one implementation.
+* Tool ids namespace each tool's inputs (`picker-...`, `stats-...`).
+
 # cherryPicker 0.3.0
 
 ## New features

@@ -30,6 +30,23 @@ test_that("grey points carry their row ids for selection events", {
   expect_equal(as.numeric(grey$customdata), df[[ROW_ID]])
 })
 
+test_that("histograms carry row ids, and bar clicks are reported when asked", {
+  traces <- built_traces(make_marginal_scatter(df, "x", "y"))
+  hists <- Filter(function(t) identical(t$type, "histogram"), traces)
+  expect_length(hists, 2)
+  for (h in hists) expect_equal(as.numeric(h$customdata), df[[ROW_ID]])
+  # trace order the module relies on
+  expect_equal(traces[[1]]$type, "histogram")
+  expect_equal(traces[[SCATTER_TRACES[1] + 1]]$marker$color, "gray")
+  expect_equal(traces[[5]]$type, "histogram")
+
+  expect_null(make_marginal_scatter(df, "x", "y")$jsHooks$render)
+  p <- make_marginal_scatter(df, "x", "y", bar_click_input = "my-bars")
+  hook <- p$jsHooks$render[[1]]
+  expect_equal(hook$data$input, "my-bars")
+  expect_match(as.character(hook$code), "pointNumbers")
+})
+
 test_that("a starting zoom is applied to the scatter axes", {
   built <- plotly::plotly_build(make_marginal_scatter(df, "x", "y", ranges = list(x = c(2, 5))))$x
   expect_equal(built$layout$xaxis$range, c(2, 5))

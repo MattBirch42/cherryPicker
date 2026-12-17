@@ -1,42 +1,49 @@
-# A "tool" is one variant of the app: today the picker, later a statistics
-# version and others. Every tool runs inside the same shell (app_shell.R),
-# which handles loading and filtering data. The tool only decides what to do
-# with the filtered data.
+# A "tool" is one part of the app, shown as a tab: the picker, the
+# statistics table, and later others. Every tool runs inside the same shell
+# (app_shell.R), which handles loading, filtering and removing data. The
+# tool only decides what to do with that data.
 #
 # To add a tool:
 #   1. write tool_<name>.R with a function returning new_tool(...)
 #   2. add it to available_tools() below
-#   3. optionally add an exported launcher in run_app.R
+#   3. optionally add it to DEFAULT_TOOLS, or an exported launcher in
+#      run_app.R
 
 #' Define a tool
 #'
-#' @param id Short name, used with `run_app(tool = id)`.
-#' @param title Title shown at the top of the app.
+#' @param id Short name, used with `run_app(tools = id)`. Also the tool's
+#'   namespace: its inputs and outputs get ids like `"<id>-..."`.
+#' @param title Title shown at the top of the app when this tool comes first.
+#' @param tab_label Label of the tool's tab.
 #' @param ui `function(id, options)` returning
 #'   `list(sidebar = <tags>, main = <tags>)`. The shell places `sidebar` under
-#'   the data and filter controls, and `main` above the footer.
+#'   the data and filter controls (shown while the tool's tab is open), and
+#'   `main` in the tool's tab.
 #' @param server `function(id, data, options)`, run as a Shiny module. `data`
-#'   is a list of reactives:
+#'   is a list:
 #'   - `data$raw()`: the full dataset as loaded
 #'   - `data$filtered()`: the dataset after the user's filters
+#'   - `data$working()`: after filters and removed rows
+#'   - `data$removals`: the shared removed rows (see `new_removals()`)
 #'   - `data$filters()`: the filters removing rows, keyed by column
 #'   - `data$name()`: the dataset's name (file name, or name in R)
 #'
-#'   `raw` and `filtered` carry the hidden `ROW_ID` column. `data$raw` fires
+#'   The data frames carry the hidden `ROW_ID` column. `data$raw` fires
 #'   once per load, so tools can reset state when a new dataset arrives.
 #'
 #' Both functions receive the same `options` (see `app_options()`), saying
 #' whether the app runs locally and where exports to R go.
 #' @return An object of class `cherry_tool`.
 #' @noRd
-new_tool <- function(id, title, ui, server) {
+new_tool <- function(id, title, ui, server, tab_label = title) {
   stopifnot(
     is.character(id), length(id) == 1,
     is.character(title), length(title) == 1,
+    is.character(tab_label), length(tab_label) == 1,
     is.function(ui), is.function(server)
   )
   structure(
-    list(id = id, title = title, ui = ui, server = server),
+    list(id = id, title = title, tab_label = tab_label, ui = ui, server = server),
     class = "cherry_tool"
   )
 }
@@ -47,9 +54,13 @@ new_tool <- function(id, title, ui, server) {
 #' @noRd
 available_tools <- function() {
   list(
-    picker = picker_tool
+    picker = picker_tool,
+    stats = stats_tool
   )
 }
+
+# Tools opened by run_app() and cherry_picker(), in tab order.
+DEFAULT_TOOLS <- c("picker", "stats")
 
 #' Look up a tool by id, or pass a tool object through
 #' @noRd
@@ -64,4 +75,13 @@ get_tool <- function(tool) {
     )
   }
   tools[[tool]]()
+}
+
+#' Look up several tools
+#' @param tools Tool ids, tool objects, or a list of both.
+#' @return A list of `cherry_tool`s.
+#' @noRd
+get_tools <- function(tools) {
+  if (inherits(tools, "cherry_tool")) return(list(tools))
+  lapply(tools, get_tool)
 }

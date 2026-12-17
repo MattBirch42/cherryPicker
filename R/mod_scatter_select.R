@@ -4,6 +4,8 @@
 #' `new_selection()`):
 #'
 #' - clicking a point selects it, or deselects it if it is already selected
+#' - clicking a histogram bar selects every point in it, or deselects them
+#'   if they are all already selected
 #' - box or lasso adds the points to the selection, or removes them when
 #'   "Remove from selection" is chosen above the plot
 #'
@@ -52,7 +54,8 @@ mod_scatter_select_server <- function(id, data, vars, selection) {
         data(), v$x, v$y,
         highlight_ids = shiny::isolate(selection$ids()),
         source = source,
-        ranges = shiny::isolate(zoom())
+        ranges = shiny::isolate(zoom()),
+        bar_click_input = session$ns("bar_click")
       )
       drawn(TRUE)
       p
@@ -85,7 +88,16 @@ mod_scatter_select_server <- function(id, data, vars, selection) {
     }
 
     shiny::observeEvent(plot_event("plotly_click"), {
-      selection$toggle(event_ids(plot_event("plotly_click")))
+      ed <- plot_event("plotly_click")
+      # histogram bars also report clicks; they are handled below
+      ed <- ed[ed$curveNumber %in% SCATTER_TRACES, , drop = FALSE]
+      selection$toggle(event_ids(ed))
+    })
+    # sent by the plot's bar_click_js()
+    shiny::observeEvent(input$bar_click, {
+      ids <- clean_ids(unlist(input$bar_click))
+      if (length(ids) == 0) return()
+      if (all(ids %in% selection$ids())) selection$remove(ids) else selection$add(ids)
     })
     shiny::observeEvent(plot_event("plotly_selected"), {
       ids <- event_ids(plot_event("plotly_selected"))

@@ -1,11 +1,15 @@
 df <- prepare_data(data.frame(a = 1:10))
 
-# Test server: the remove module with a shared selection holding `ids`.
+# Test server: the remove module with a shared selection holding `ids`, and
+# shared removals. `removal` gives the data after removals.
 remove_server <- function(data, ids) {
   function(input, output, session) {
     sel <- new_selection()
     sel$add(ids)
-    removal <- mod_remove_rows_server("remove", data, sel)
+    removals <- new_removals()
+    mod_remove_rows_server("remove", data, sel, removals)
+    removal <- list(data = removals$apply(data), removed = removals$removed,
+                    reset = removals$reset)
   }
 }
 

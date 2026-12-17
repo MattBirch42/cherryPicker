@@ -1,7 +1,8 @@
 #' "Export to CSV" module
 #'
-#' A button that opens a dialog for saving the selected rows as CSV, with the
-#' file name `CSV_DEFAULT_NAME` suggested.
+#' A button that opens a dialog for saving an export as CSV. What is saved,
+#' and the suggested file name, is set by an `export_spec()`: selected rows
+#' (`CSV_DEFAULT_NAME`) by default, or a statistics table.
 #'
 #' - Locally, the user picks a folder (typed, or with a Browse button that
 #'   opens the computer's folder dialog) and the file is saved there. Existing
@@ -18,21 +19,23 @@ mod_export_csv_ui <- function(id) {
   )
 }
 
-#' @param rows Reactive data frame of the selected rows (with `ROW_ID`).
+#' @param content Reactive returning what to save: the selected rows (with
+#'   `ROW_ID`) for the default spec.
 #' @param local `TRUE` to save into a folder on this computer, `FALSE` to
 #'   download through the browser.
+#' @param spec An `export_spec()`.
 #' @noRd
-mod_export_csv_server <- function(id, rows, local = TRUE) {
+mod_export_csv_server <- function(id, content, local = TRUE, spec = rows_export_spec()) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     error_message <- shiny::reactiveVal(NULL)
     last_folder <- shiny::reactiveVal(getwd())
 
     shiny::observeEvent(input$open, {
-      n <- nrow(rows())
-      if (n == 0) return(notify_nothing_selected())
+      x <- content()
+      if (spec$size(x) == 0) return(notify_nothing_to_export(spec))
       error_message(NULL)
-      shiny::showModal(csv_dialog(ns, n, local, last_folder()))
+      shiny::showModal(csv_dialog(ns, spec, spec$describe(x), local, last_folder()))
     })
 
     output$error <- shiny::renderUI({
@@ -51,8 +54,9 @@ mod_export_csv_server <- function(id, rows, local = TRUE) {
     })
 
     shiny::observeEvent(input$save, {
+      x <- content()
       path <- tryCatch(
-        write_selection_csv(rows(), input$folder, input$file_name),
+        write_export_csv(x, input$folder, input$file_name, spec),
         error = function(e) {
           error_message(conditionMessage(e))
           NULL
@@ -62,21 +66,22 @@ mod_export_csv_server <- function(id, rows, local = TRUE) {
       last_folder(dirname(path))
       shiny::removeModal()
       shiny::showNotification(
-        sprintf("Saved %s to %s", rows_label(nrow(rows())), path),
+        sprintf("Saved %s to %s", tolower_first(spec$describe(x)), path),
         type = "message"
       )
     })
 
     # ---- hosted: download through the browser ----
     output$download <- shiny::downloadHandler(
-      filename = function() csv_file_name(input$file_name),
-      content = function(file) write_rows_csv(rows(), file)
+      filename = function() csv_file_name(input$file_name, default = spec$file_name),
+      content = function(file) spec$write_csv(content(), file)
     )
   })
 }
 
+#' @param description What will be saved, e.g. "3 rows".
 #' @noRd
-csv_dialog <- function(ns, n, local, folder) {
+csv_dialog <- function(ns, spec, description, local, folder) {
   location <- if (local) {
     shiny::fluidRow(
       shiny::column(9, shiny::textInput(ns("folder"), "Folder", value = folder, width = "100%")),
@@ -95,10 +100,10 @@ csv_dialog <- function(ns, n, local, folder) {
   }
 
   shiny::modalDialog(
-    title = "Export selected rows to CSV",
-    shiny::p(rows_label(n), " will be saved."),
+    title = sprintf("Export %s to CSV", spec$what),
+    shiny::p(description, " will be saved."),
     location,
-    shiny::textInput(ns("file_name"), "File name", value = CSV_DEFAULT_NAME, width = "100%"),
+    shiny::textInput(ns("file_name"), "File name", value = spec$file_name, width = "100%"),
     shiny::uiOutput(ns("error")),
     footer = shiny::tagList(shiny::modalButton("Cancel"), action),
     easyClose = TRUE

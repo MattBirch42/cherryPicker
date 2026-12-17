@@ -59,15 +59,15 @@ test_that("CSV file names are cleaned up", {
 
 test_that("CSVs are saved into the folder and never overwrite", {
   folder <- withr::local_tempdir()
-  path <- write_selection_csv(picked, folder, "picks")
+  path <- write_export_csv(picked, folder, "picks")
   expect_equal(basename(path), "picks.csv")
   written <- utils::read.csv(path)
   expect_equal(names(written), names(mtcars))
   expect_equal(nrow(written), 2)
 
-  expect_error(write_selection_csv(picked, folder, "picks.csv"), "already exists")
-  expect_error(write_selection_csv(picked, file.path(folder, "nope"), "x"), "Folder not found")
-  expect_error(write_selection_csv(picked, "", "x"), "Folder not found")
+  expect_error(write_export_csv(picked, folder, "picks.csv"), "already exists")
+  expect_error(write_export_csv(picked, file.path(folder, "nope"), "x"), "Folder not found")
+  expect_error(write_export_csv(picked, "", "x"), "Folder not found")
 })
 
 test_that("display rows are capped and show dates as text", {
