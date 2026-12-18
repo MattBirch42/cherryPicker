@@ -56,12 +56,7 @@ picker_server <- function(id, data, options = app_options()) {
 
     # the full selected rows, as shown in the plot and counter
     selected <- shiny::reactive(selected_rows(working(), selection$ids()))
-    context <- shiny::reactive(export_context(
-      dataset = data$name(),
-      variables = vars(),
-      filters = data$filters(),
-      rows_removed = length(data$removals$removed())
-    ))
+    context <- shiny::reactive(tool_export_context(data, vars()))
 
     mod_selection_counter_server("counter", working, selection$ids)
     mod_selected_table_server("table", selected)

@@ -12,7 +12,8 @@ cherry_picker_stats(df, detect_dates = TRUE)
 \item{detect_dates}{Whether to convert date-like text columns to dates.}
 }
 \value{
-A Shiny app object. It starts when printed.
+The exports made with "Export to R", returned invisibly when you
+close the app (see \code{\link[=run_app]{run_app()}}).
 }
 \description{
 The Cherry Picker app with outlier tests instead of hand-picking. On the
@@ -54,7 +55,7 @@ removed rows"). Saved sessions keep the rules.
 }
 
 \examples{
-\dontrun{
+if (interactive()) {
 cherry_picker_stats(mtcars)
 }
 }

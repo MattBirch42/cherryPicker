@@ -26,7 +26,7 @@ test_that("Export to R does nothing without a selection", {
   shiny::testServer(mod_export_r_server, args = list(content = rows, env = env), {
     session$setInputs(open = 1)
   })
-  expect_false(exists(EXPORT_OBJECT_NAME, envir = env))
+  expect_false(exists(EXPORT_OBJECT_NAME, envir = env, inherits = FALSE))
 })
 
 test_that("Export to CSV saves locally and reports problems in the dialog", {
@@ -86,13 +86,13 @@ test_that("a stats table exports to its own list in R", {
       session$setInputs(open = 2, comment = "", confirm = 2)
     }
   )
-  out <- get(STATS_EXPORT_OBJECT_NAME, envir = env)
+  out <- get(STATS_EXPORT_OBJECT_NAME, envir = env, inherits = FALSE)
   expect_length(out, 2)
   expect_equal(out[[1]]$table, stats)
   expect_equal(out[[1]]$comment, "first")
   expect_true(is.na(out[[2]]$comment))
   expect_equal(out[[1]]$context$dataset, "my data")
-  expect_false(exists(EXPORT_OBJECT_NAME, envir = env))
+  expect_false(exists(EXPORT_OBJECT_NAME, envir = env, inherits = FALSE))
 })
 
 test_that("an empty stats table is not exported", {
@@ -107,7 +107,7 @@ test_that("an empty stats table is not exported", {
       session$setInputs(confirm = 1)
     }
   )
-  expect_false(exists(STATS_EXPORT_OBJECT_NAME, envir = env))
+  expect_false(exists(STATS_EXPORT_OBJECT_NAME, envir = env, inherits = FALSE))
 })
 
 test_that("a stats table saves to CSV with its own default name", {

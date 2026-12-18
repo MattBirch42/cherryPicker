@@ -16,12 +16,20 @@
 #'   not offer uploads.
 #' @param options App options, see `app_options()`.
 #' @param data_name Name recorded for `data` in exports.
+#' @param stop_on_close Whether closing the browser tab stops the app, so
+#'   `shiny::runApp()` returns. For local runs only: a hosted app serves many
+#'   visitors.
 #' @return A Shiny app object.
 #' @noRd
-build_app <- function(tools, data = NULL, options = app_options(), data_name = NULL) {
+build_app <- function(tools, data = NULL, options = app_options(), data_name = NULL,
+                      stop_on_close = FALSE) {
+  server <- app_server(tools, preloaded_data = data, options = options, data_name = data_name)
   shiny::shinyApp(
     ui = app_ui(tools, preloaded = !is.null(data), options = options),
-    server = app_server(tools, preloaded_data = data, options = options, data_name = data_name)
+    server = function(input, output, session) {
+      if (stop_on_close) session$onSessionEnded(function() shiny::stopApp())
+      server(input, output, session)
+    }
   )
 }
 
@@ -30,10 +38,12 @@ build_app <- function(tools, data = NULL, options = app_options(), data_name = N
 #' @param local `TRUE` when the app runs on the user's own computer, in their
 #'   R session. Enables exporting to R and saving CSVs straight into a folder.
 #'   `FALSE` when hosted; CSVs are then downloaded through the browser.
-#' @param export_env Environment that "Export to R" writes to.
+#' @param export_env Environment that "Export to R" writes to: a private
+#'   store, never the user's workspace. `run_app()` returns its contents when
+#'   the app closes.
 #' @param detect_dates Whether date-like text columns are converted to dates.
 #' @noRd
-app_options <- function(local = interactive(), export_env = if (local) globalenv(),
+app_options <- function(local = interactive(), export_env = if (local) new_export_store(),
                         detect_dates = TRUE) {
   list(local = local, export_env = export_env, detect_dates = detect_dates)
 }

@@ -37,8 +37,8 @@ mod_export_r_server <- function(id, content, env, context = shiny::reactive(NULL
       shiny::showModal(shiny::modalDialog(
         title = sprintf("Export %s to R", spec$what),
         shiny::p(shiny::HTML(sprintf(
-          "%s will be added to <code>%s</code> as %s %d.",
-          spec$describe(x), spec$object_name, spec$item, number
+          "%s will be kept as %s %d and returned to R when you close the app.",
+          spec$describe(x), spec$item, number
         ))),
         shiny::textAreaInput(
           ns("comment"), "Comment (optional)",
@@ -65,8 +65,8 @@ mod_export_r_server <- function(id, content, env, context = shiny::reactive(NULL
       if (is.null(number)) return()
       shiny::removeModal()
       shiny::showNotification(
-        sprintf("Added %s %d (%s) to %s.",
-                spec$item, number, tolower_first(spec$describe(x)), spec$object_name),
+        sprintf("Kept %s %d (%s); it is returned to R when you close the app.",
+                spec$item, number, tolower_first(spec$describe(x))),
         type = "message"
       )
     })

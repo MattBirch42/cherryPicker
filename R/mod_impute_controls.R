@@ -95,6 +95,6 @@ mod_impute_controls_server <- function(id, data, imputations, removed) {
 order_columns <- function(df) {
   cols <- plot_columns(df)
   cols[vapply(df[cols], function(x) {
-    (is.numeric(x) && !is.object(x)) || inherits(x, c("Date", "POSIXt"))
+    is_plain_numeric(x) || inherits(x, c("Date", "POSIXt"))
   }, logical(1))]
 }

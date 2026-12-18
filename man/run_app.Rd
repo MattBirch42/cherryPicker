@@ -33,8 +33,14 @@ could then write files on the server.}
 expression passed as \code{data}.}
 }
 \value{
-A Shiny app object. It starts when printed, so calling \code{run_app()}
-at the console opens the app.
+In an interactive R session, the app opens and R waits. When you
+close the app's browser tab, the app stops and returns, invisibly, the
+exports made with "Export to R": a list with \code{selections}, \code{imputed} and
+\code{stats}, each a list of exports (empty if there were none). Assign the
+result to keep it, e.g. \code{out <- cherry_picker(mtcars)}.
+
+Otherwise (a hosted deployment, or a script), a Shiny app object, which
+the host serves.
 }
 \description{
 Starts one of the package's apps. Without \code{data}, the app asks the user to
@@ -55,14 +61,14 @@ histogram bar to select all its points, and again to deselect them. Choose
 
 Selected rows can be exported while the app runs:
 \itemize{
-\item \strong{Export to R} (local only) asks for an optional comment, then adds the
-selection to a list called \code{cherry_picker_output_list} in your R session.
-Each export is one element of the list: \code{data} (the selected rows),
-\code{comment} (\code{NA} if none was given), \code{row_ids} (the rows' numbers in the
-original data), \code{exported_at}, and \code{context}: the dataset's name, the
-plotted variables, the filters that were removing rows and how many rows
-had been removed. Exports add to an existing list, so earlier exports,
-even from earlier app runs, are kept.
+\item \strong{Export to R} (local only) asks for an optional comment, then keeps
+the selection. When you close the app, every export of the run is
+returned (see Value), and \code{\link[=cherry_picker_exports]{cherry_picker_exports()}} returns them too.
+Each selection is one element of \verb{$selections}: \code{data} (the selected
+rows), \code{comment} (\code{NA} if none was given), \code{row_ids} (the rows' numbers
+in the original data), \code{exported_at}, and \code{context}: the dataset's name,
+the plotted variables, the filters that were removing rows and how many
+rows had been removed. Nothing is written to your workspace.
 \item \strong{Export to CSV} suggests the file name \code{cherry_picker_selections.csv}.
 Locally, you choose a folder and the file is saved there; existing files
 are never overwritten. When hosted, the file is downloaded through the
@@ -79,8 +85,8 @@ value carried back, or a random draw), then "Impute". Each variable has
 one method; values are learned from the kept rows only and follow later
 removals and filters. The tab shows how close each imputation came to the
 removed values, and a plot of kept (grey) and imputed (blue) points: hover
-over a point to see its original and imputed value. "Export to R" adds
-the data to \code{cherry_picker_imputed_list} (\code{data} with a
+over a point to see its original and imputed value. "Export to R" keeps
+the data in \verb{$imputed} of the returned exports (\code{data} with a
 \verb{<variable>_imputed} flag column per imputed variable, \code{imputations},
 \code{accuracy}, \code{row_ids}, \code{comment}, \code{exported_at}, \code{context}); "Export to
 CSV" suggests \code{cherry_picker_imputed.csv}.
@@ -99,8 +105,8 @@ spread, skewness, excess kurtosis and three outlier counts; hover over a
 statistic for its definition). The table shows each statistic for the
 full data (after filters) and, once points have been removed on the
 Picker tab, after removals, with the change, and with imputed values once
-something has been imputed. "Export to R" adds the table
-and an optional comment to \code{cherry_picker_stats_list}: each element holds
+something has been imputed. "Export to R" keeps the table
+and an optional comment in \verb{$stats} of the returned exports: each holds
 \code{table}, \code{comment}, \code{exported_at} and \code{context}. "Export to CSV" suggests
 \code{cherry_picker_stats.csv}.
 }
@@ -113,20 +119,18 @@ columns were converted. Set \code{detect_dates = FALSE} to keep text as text.
 }
 
 \examples{
-\dontrun{
+if (interactive()) {
 # upload mode
 run_app()
 
-# with your own data
-run_app(data = mtcars)
+# with your own data; exports are returned when you close the app
+out <- run_app(data = mtcars)
+out$selections[[1]]$data
+out$selections[[1]]$comment
+out$selections[[1]]$context
+out$stats[[1]]$table
 
 # the picker alone, without the Statistics tab
 run_app("picker", data = mtcars)
-
-# after exporting to R and closing the app
-cherry_picker_output_list[[1]]$data
-cherry_picker_output_list[[1]]$comment
-cherry_picker_output_list[[1]]$context
-cherry_picker_stats_list[[1]]$table
 }
 }

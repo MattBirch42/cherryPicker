@@ -52,12 +52,7 @@ impute_server <- function(id, data, options = app_options()) {
       }
     }, ignoreInit = TRUE)
 
-    context <- shiny::reactive(export_context(
-      dataset = data$name(),
-      variables = names(result()$recipes),
-      filters = data$filters(),
-      rows_removed = length(removed())
-    ))
+    context <- shiny::reactive(tool_export_context(data, names(result()$recipes)))
     export_buttons_server(result, options, context, spec = imputed_export_spec())
   })
 }

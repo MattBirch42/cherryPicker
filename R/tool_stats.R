@@ -53,12 +53,7 @@ stats_server <- function(id, data, options = app_options()) {
                   imputed = data$imputed()$data, imputed_vars = imputed_vars())
     })
 
-    context <- shiny::reactive(export_context(
-      dataset = data$name(),
-      variables = vars(),
-      filters = data$filters(),
-      rows_removed = length(data$removals$removed())
-    ))
+    context <- shiny::reactive(tool_export_context(data, vars()))
 
     mod_stats_table_server("table", table, rows)
     export_buttons_server(table, options, context, spec = stats_export_spec())

@@ -122,7 +122,7 @@ count_z_outliers <- function(v) count_outside(v, z_cutoffs(v, 3))
 #' @noRd
 numeric_columns <- function(df) {
   cols <- plot_columns(df)
-  cols[vapply(df[cols], function(col) is.numeric(col) && !is.object(col), logical(1))]
+  cols[vapply(df[cols], is_plain_numeric, logical(1))]
 }
 
 #' Compute statistics for some columns

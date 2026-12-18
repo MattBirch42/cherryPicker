@@ -36,7 +36,7 @@ imputation_plot_data <- function(result, xvar, yvar) {
 #'   columns without values.
 #' @noRd
 histogram_bins <- function(values, n = 30) {
-  if (!is.numeric(values) || is.object(values)) return(NULL)
+  if (!is_plain_numeric(values)) return(NULL)
   values <- values[is.finite(values)]
   if (length(values) == 0) return(NULL)
   lo <- min(values)

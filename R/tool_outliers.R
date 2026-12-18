@@ -84,12 +84,7 @@ outliers_server <- function(id, data, options = app_options()) {
     })
     context <- shiny::reactive({
       c(
-        export_context(
-          dataset = data$name(),
-          variables = vars(),
-          filters = data$filters(),
-          rows_removed = length(data$removals$removed())
-        ),
+        tool_export_context(data, vars()),
         list(outlier_rules = vapply(data$outlier_rules$rules(), describe_rule, character(1)),
              rules_combined = data$outlier_rules$combine(),
              removal_rounds = stats::setNames(removal_rounds(), c("row_id", "round", "flagged_by")))

@@ -210,8 +210,8 @@ read_export_list <- function(env, name = EXPORT_OBJECT_NAME) {
   current <- get(name, envir = env, inherits = FALSE)
   if (!is.list(current) || is.data.frame(current)) {
     stop(
-      "An object called '", name, "' already exists in your R session and ",
-      "is not an export list. Rename or remove it, then export again.",
+      "The export store's '", name, "' entry already exists and is not an ",
+      "export list, so it was not overwritten.",
       call. = FALSE
     )
   }
@@ -226,8 +226,8 @@ next_export_number <- function(env, name = EXPORT_OBJECT_NAME) {
 
 #' Append an export entry to the list in `env`
 #'
-#' Creates the list on first use, so exports made earlier, even in an earlier
-#' app run, are kept.
+#' Creates the list on first use; later exports in the same app run are
+#' added to it.
 #'
 #' @return The number of the new entry.
 #' @noRd
@@ -336,4 +336,64 @@ display_rows <- function(rows, max_rows = SELECTED_TABLE_MAX_ROWS) {
   is_list <- vapply(data, is.list, logical(1))
   data[is_list] <- lapply(data[is_list], function(col) vapply(col, toString, character(1)))
   list(data = data, total = nrow(rows))
+}
+
+# ---- Export store ----------------------------------------------------------
+#
+# "Export to R" never writes to the user's workspace (CRAN policy). Each local
+# app run gets a private store; run_app() returns its contents when the app
+# closes, and cherry_picker_exports() returns the last run's, in case the app
+# was interrupted before it could return.
+
+# Package-level state: the store of the latest local run.
+export_state <- new.env(parent = emptyenv())
+
+#' A new, empty export store, remembered as the latest one
+#' @noRd
+new_export_store <- function() {
+  store <- new.env(parent = emptyenv())
+  export_state$last <- store
+  store
+}
+
+#' Everything exported to a store, as a list
+#'
+#' @return A list of class `cherry_exports` with `selections`, `imputed` and
+#'   `stats`: each a list of export entries, empty when nothing was exported.
+#' @noRd
+collect_exports <- function(store) {
+  names <- c(EXPORT_OBJECT_NAME, IMPUTED_EXPORT_OBJECT_NAME, STATS_EXPORT_OBJECT_NAME)
+  out <- lapply(names, function(n) {
+    if (is.environment(store)) read_export_list(store, n) else list()
+  })
+  structure(stats::setNames(out, names), class = "cherry_exports")
+}
+
+#' @export
+print.cherry_exports <- function(x, ...) {
+  counts <- lengths(unclass(x))
+  if (sum(counts) == 0) {
+    cat("No exports.\n")
+  } else {
+    cat("cherryPicker exports:\n")
+    for (n in names(counts)) cat(sprintf("  $%-10s %d\n", n, counts[[n]]))
+  }
+  invisible(x)
+}
+
+#' Exports from the last app run
+#'
+#' Returns what "Export to R" kept during the most recent app run in this R
+#' session. The app also returns these when it closes (see [run_app()]); use
+#' this if the app was stopped some other way, for example with Esc in the
+#' console.
+#'
+#' @return A list with `selections`, `imputed` and `stats`, each a list of
+#'   exports (empty if there were none). See [run_app()] for what each export
+#'   holds.
+#' @export
+#' @examples
+#' cherry_picker_exports()
+cherry_picker_exports <- function() {
+  collect_exports(export_state$last)
 }

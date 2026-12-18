@@ -38,6 +38,24 @@ export_buttons_server <- function(content, options, context = shiny::reactive(NU
   }
 }
 
+#' Export context for a tab
+#'
+#' The `export_context()` every tab stores with its exports: dataset name,
+#' active filters and the number of removed rows, from the shell's `data`.
+#' Call it inside a reactive.
+#'
+#' @param data The shell's data list (see `app_shell.R`).
+#' @param variables The columns the tab is using.
+#' @noRd
+tool_export_context <- function(data, variables) {
+  export_context(
+    dataset = data$name(),
+    variables = variables,
+    filters = data$filters(),
+    rows_removed = length(data$removals$removed())
+  )
+}
+
 #' Whether "Export to R" is available: only when running locally
 #' @noRd
 can_export_to_r <- function(options) {

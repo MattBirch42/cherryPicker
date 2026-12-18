@@ -1,18 +1,21 @@
 Package: cherryPicker
-Type: Package
-Title: Interactive Data Exploration and Point Selection with Shiny and Plotly
+Title: Interactive Point Selection and Outlier Screening with 'shiny' and 'plotly'
 Version: 0.7.1
 Authors@R:
     person("Matt", "Birch",
            email = "mattbirch000@gmail.com",
            role = c("aut", "cre"))
-Description: A collection of interactive Shiny apps for exploring datasets.
-    The first, Cherry Picker, shows a scatter plot with marginal histograms
-    where users can click, box or lasso points to select them, see their
-    full rows, export them to the R session or to CSV with comments, and
-    remove them from the session and restore them. Data can be uploaded as
-    CSV or Parquet files, or passed in directly from R, and filtered through
-    a dynamic interface before plotting.
+Description: Interactive 'shiny' apps for exploring tabular data. In
+    'Cherry Picker', users click, box or lasso points on a scatter plot with
+    marginal histograms to select them; in 'Cherry Picker Stats', points
+    are flagged by outlier tests such as Tukey fences, median absolute
+    deviation, the generalised extreme Studentized deviate test (Rosner,
+    1983), Hampel filters, regression residuals and Mahalanobis distance.
+    Selected rows can be viewed, exported with comments, and removed and
+    restored; removed values can be imputed and summary statistics compared
+    with and without them. Data can be uploaded as CSV or 'Parquet' files
+    or passed in from R, filtered before plotting, and saved as a session
+    to reload later.
 License: MIT + file LICENSE
 URL: https://github.com/MattBirch42/cherryPicker
 BugReports: https://github.com/MattBirch42/cherryPicker/issues
@@ -40,6 +43,6 @@ Suggests:
     rstudioapi,
     tcltk,
     shinytest2,
-    pkgload,
-    covr
+    chromote,
+    pkgload
 Config/testthat/edition: 3

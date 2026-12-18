@@ -128,7 +128,7 @@ test_that("exports record the rules", {
     session$setInputs(`outliers-export_r-open` = 1)
     session$setInputs(`outliers-export_r-comment` = "", `outliers-export_r-confirm` = 1)
   })
-  out <- env$cherry_picker_output_list[[1]]
+  out <- env[[EXPORT_OBJECT_NAME]][[1]]
   expect_equal(out$row_ids, 21:22)
   expect_equal(out$context$outlier_rules, "x: IQR fences (Tukey), k = 1.5, high only")
   expect_equal(out$context$rules_combined, "any")
@@ -273,7 +273,7 @@ test_that("removed rows record their round and the rules that flagged them", {
     session$setInputs(`outliers-export_r-open` = 2)
     session$setInputs(`outliers-export_r-comment` = "", `outliers-export_r-confirm` = 2)
   })
-  exports <- env$cherry_picker_output_list
+  exports <- env[[EXPORT_OBJECT_NAME]]
   expect_length(exports, 2)
   for (e in exports) {
     expect_equal(e$context$removal_rounds$row_id, 22L)

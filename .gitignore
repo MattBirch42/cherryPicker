@@ -1,27 +1,20 @@
-# Ignore everything by default
-*
+# R session and RStudio state
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
 
-# But don’t ignore directories (so we can whitelist inside them)
-!*/
+# Editor and assistant settings
+.vscode/
+.claude/
 
-# ---- Keep source files ----
-!*.R
-!*.qmd
-!app.R
-!www/**
-!inst/**
-!tests/**
+# Build and check output
+*.Rcheck/
+cherryPicker_*.tar.gz
+docs/
 
-# ---- Keep project meta files ----
-!README.md
-!NEWS.md
-!LICENSE
-!DESCRIPTION
-!NAMESPACE
-!man/**
-!.Rbuildignore
-!.gitignore
-!.github/**
+# Deployment records (account details; kept locally)
+rsconnect/
 
-# ---- Ignore RStudio project junk ----
-.Rproj.user
+# CRAN submission receipt
+CRAN-SUBMISSION

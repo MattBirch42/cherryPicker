@@ -12,8 +12,8 @@ cherry_picker(df, detect_dates = TRUE)
 \item{detect_dates}{Whether to convert date-like text columns to dates.}
 }
 \value{
-A Shiny app object. It starts when printed, so calling
-\code{cherry_picker()} at the console opens the app.
+The exports made with "Export to R", returned invisibly when you
+close the app (see \code{\link[=run_app]{run_app()}}).
 }
 \description{
 Explore a dataset you already have in R with the Cherry Picker app: choose
@@ -24,13 +24,14 @@ compares descriptive statistics before and after removals. See
 \code{\link[=run_app]{run_app()}} for details.
 }
 \examples{
-\dontrun{
-cherry_picker(mtcars)
+if (interactive()) {
+out <- cherry_picker(mtcars)
 
 # after exporting to R and closing the app
-cherry_picker_output_list
+out$selections
 }
 }
 \seealso{
-\code{\link[=run_app]{run_app()}} to start the app in upload mode.
+\code{\link[=run_app]{run_app()}} to start the app in upload mode;
+\code{\link[=cherry_picker_exports]{cherry_picker_exports()}} for the last run's exports.
 }

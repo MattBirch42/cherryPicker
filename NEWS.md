@@ -1,3 +1,21 @@
+# cherryPicker (development version)
+
+## Breaking changes
+
+* "Export to R" no longer writes `cherry_picker_output_list`,
+  `cherry_picker_stats_list` or `cherry_picker_imputed_list` into your
+  workspace (CRAN policy). In an interactive session, the apps now wait
+  while open and, when you close the browser tab, return the run's exports
+  invisibly: a list with `selections`, `imputed` and `stats`. Use
+  `out <- cherry_picker(mtcars)` to keep them, or the new
+  `cherry_picker_exports()` to get the last run's exports.
+* Hosted deployments and scripts still get a Shiny app object.
+
+## Package
+
+* Prepared for CRAN: deployment entry points moved to `deploy/`, logo to
+  `man/figures/`, examples run only in interactive sessions, and the
+  description covers both apps.
 # cherryPicker 0.7.1
 
 ## Improvements

@@ -25,20 +25,21 @@ SELECTION_WARN_PCT <- c(green = 1, orange = 5)
 COPYRIGHT <- "\u00a9 2025 Matt Birch"
 GITHUB_URL <- "github.com/MattBirch42/cherryPicker"
 
-# Name of the list that "Export to R" adds selections to, in the R session.
-EXPORT_OBJECT_NAME <- "cherry_picker_output_list"
+# "Export to R" keeps exports in a private store for the app run (see
+# run_app()); these are their names in the list returned when the app closes.
+EXPORT_OBJECT_NAME <- "selections"
 
 # File name suggested by "Export to CSV".
 CSV_DEFAULT_NAME <- "cherry_picker_selections.csv"
 
-# Name of the list that the Statistics tab's "Export to R" adds tables to,
-# and the file name its "Export to CSV" suggests.
-STATS_EXPORT_OBJECT_NAME <- "cherry_picker_stats_list"
+# Where the Statistics tab's "Export to R" keeps tables, and the file name
+# its "Export to CSV" suggests.
+STATS_EXPORT_OBJECT_NAME <- "stats"
 STATS_CSV_DEFAULT_NAME <- "cherry_picker_stats.csv"
 
-# Name of the list that the Imputation tab's "Export to R" adds datasets to,
-# and the file name its "Export to CSV" suggests.
-IMPUTED_EXPORT_OBJECT_NAME <- "cherry_picker_imputed_list"
+# Where the Imputation tab's "Export to R" keeps datasets, and the file name
+# its "Export to CSV" suggests.
+IMPUTED_EXPORT_OBJECT_NAME <- "imputed"
 IMPUTED_CSV_DEFAULT_NAME <- "cherry_picker_imputed.csv"
 
 # Variables chosen when the Statistics tab first shows a dataset.
