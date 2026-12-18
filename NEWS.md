@@ -10,6 +10,19 @@
   `out <- cherry_picker(mtcars)` to keep them, or the new
   `cherry_picker_exports()` to get the last run's exports.
 * Hosted deployments and scripts still get a Shiny app object.
+* Uploading, filtering and sessions moved from the sidebar to a new Import
+  tab, the first tab of every app. Filters sit on the page instead of in a
+  dialog, so the large-data "filter first?" prompt is now a note.
+
+## New features
+
+* Import tab: opens first in upload mode; with data from R the app opens on
+  the first tool's tab and Import notes where the data came from. An upload
+  can replace data from R, and asks first when it would clear removed rows,
+  imputations or outlier rules. Shows a preview and a column summary, and a
+  "Continue" button.
+* Other tabs say "Import data first" until data is loaded, and show when
+  filters are on.
 
 ## Package
 

@@ -69,22 +69,45 @@ app_ui <- function(tools, preloaded = FALSE, options = app_options()) {
   tools <- as_tool_list(tools)
   parts <- lapply(tools, function(tool) tool$ui(tool$id, options))
 
-  if (length(tools) == 1) {
-    sidebar <- parts[[1]]$sidebar
-    main <- parts[[1]]$main
-  } else {
-    # every tool's sidebar is on the page; only the open tab's is shown
-    sidebar <- lapply(names(tools), function(id) {
-      shiny::conditionalPanel(sprintf("input.tab === '%s'", id), parts[[id]]$sidebar)
-    })
-    main <- do.call(shiny::tabsetPanel, c(
-      list(id = "tab"),
-      unname(lapply(names(tools), function(id) {
-        shiny::tabPanel(tools[[id]]$tab_label, value = id,
-                        shiny::div(style = "margin-top: 15px;", parts[[id]]$main))
-      }))
-    ))
-  }
+  # The Import tab comes first; each tool follows in its own tab. Every
+  # sidebar is on the page; only the open tab's is shown. Until data is
+  # loaded, the tools' tabs ask for it instead.
+  first <- names(tools)[1]
+  has_data <- "output.has_data"
+  sidebar <- c(
+    list(
+      shiny::conditionalPanel(sprintf("input.tab === '%s'", IMPORT_TAB),
+                              import_sidebar_ui(tools[[first]]$tab_label)),
+      shiny::conditionalPanel(sprintf("input.tab !== '%s' && %s", IMPORT_TAB, has_data),
+                              shiny::uiOutput("filter_status"))
+    ),
+    unname(lapply(names(tools), function(id) {
+      shiny::conditionalPanel(sprintf("input.tab === '%s' && %s", id, has_data),
+                              parts[[id]]$sidebar)
+    }))
+  )
+  tabs <- c(
+    list(shiny::tabPanel("Import", value = IMPORT_TAB,
+                         shiny::div(style = "margin-top: 15px;", import_main_ui()))),
+    unname(lapply(names(tools), function(id) {
+      shiny::tabPanel(
+        tools[[id]]$tab_label, value = id,
+        shiny::div(
+          style = "margin-top: 15px;",
+          shiny::conditionalPanel(has_data, parts[[id]]$main),
+          shiny::conditionalPanel(
+            paste0("!", has_data),
+            shiny::div(class = "alert alert-info",
+                       "Import data first, on the Import tab.")
+          )
+        )
+      )
+    }))
+  )
+  main <- do.call(shiny::tabsetPanel, c(
+    list(id = "tab", selected = if (preloaded) first else IMPORT_TAB),
+    tabs
+  ))
 
   title <- app_title(tools)
   shiny::fluidPage(
@@ -93,9 +116,6 @@ app_ui <- function(tools, preloaded = FALSE, options = app_options()) {
     shiny::titlePanel(title),
     shiny::sidebarLayout(
       shiny::sidebarPanel(
-        mod_data_source_ui("data", preloaded = preloaded),
-        mod_filter_ui("filter", compact = preloaded),
-        mod_session_ui("session"),
         sidebar
       ),
       shiny::mainPanel(
@@ -113,13 +133,20 @@ app_ui <- function(tools, preloaded = FALSE, options = app_options()) {
 app_server <- function(tools, preloaded_data = NULL, options = app_options(), data_name = NULL) {
   tools <- as_tool_list(tools)
   function(input, output, session) {
-    source <- mod_data_source_server("data", preloaded_data, data_name = data_name,
-                                     detect_dates = !isFALSE(options$detect_dates))
-    filter <- mod_filter_server("filter", source$data, warn_large = is.null(preloaded_data))
-
     removals <- new_removals()
     imputations <- new_imputations()
     outlier_rules <- new_outlier_rules()
+
+    source <- mod_data_source_server(
+      "data", preloaded_data, data_name = data_name,
+      detect_dates = !isFALSE(options$detect_dates),
+      work = function() unsaved_work(removals, imputations, outlier_rules)
+    )
+    filter <- mod_filter_server("filter", source$data, warn_large = is.null(preloaded_data))
+
+    output$has_data <- shiny::reactive(!is.null(source$data()))
+    shiny::outputOptions(output, "has_data", suspendWhenHidden = FALSE)
+    import_server(input, output, session, source, filter, first_tab = names(tools)[1])
     # row ids restart at 1 for every file, so a new dataset starts with
     # nothing removed or imputed. Outlier rules name columns, so they go too.
     shiny::observeEvent(source$data(), {

@@ -147,9 +147,15 @@ test_that("the app shows one tab per tool, each with its own sidebar", {
   expect_match(html, 'id="picker-export_r-open"')
   expect_match(html, "<h2>Cherry Picker</h2>")
 
-  # a single tool has no tabs
+  # a single tool still comes after the Import tab, which opens first
   single <- as.character(app_ui(picker_tool()))
-  expect_no_match(single, "tabbable")
+  tabs <- regmatches(single, gregexpr('data-value="[a-z]+"', single))[[1]]
+  expect_equal(unique(tabs), c('data-value="import"', 'data-value="picker"'))
+  expect_match(single, '<li class="active">\\s*<a [^>]*data-value="import"')
+  preloaded <- as.character(app_ui(picker_tool(), preloaded = TRUE))
+  expect_match(preloaded, '<li class="active">\\s*<a [^>]*data-value="picker"')
+  expect_match(preloaded, "Import data first")
+  expect_match(preloaded, "Continue to Picker")
   expect_error(as_tool_list(list(picker_tool(), picker_tool())), "only be added once")
 })
 
@@ -200,6 +206,7 @@ test_that("a new upload forgets removals on every tab", {
     path2 <- withr::local_tempfile(fileext = ".csv")
     utils::write.csv(data.frame(a = 1:8, b = 8:1), path2, row.names = FALSE)
     session$setInputs(`data-file` = list(datapath = path2, name = "two.csv"))
+    session$setInputs(`data-replace` = 1)   # confirms clearing the removed rows
     expect_match(as.character(output$`stats-table-note`$html), "Full data: 8 rows")
     expect_match(as.character(output$`stats-table-note`$html), "No rows removed yet")
   })

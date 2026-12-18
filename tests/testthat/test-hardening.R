@@ -132,6 +132,11 @@ test_that("every tab starts and survives a new upload with other columns", {
       }
 
       session$setInputs(`data-file` = list(name = "second.csv", datapath = second))
+      if (id == "outliers") {
+        # a rule would be lost, so the upload asks first
+        expect_equal(nrow(data$working()), 10, label = id)
+        session$setInputs(`data-replace` = 1)
+      }
       session$flushReact()
       expect_equal(nrow(data$working()), 5, label = id)
       expect_length(data$removals$removed(), 0)

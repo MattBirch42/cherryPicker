@@ -142,7 +142,7 @@ select_points <- function(session, ids) {
 test_that("the Imputation tab sits between Picker and Statistics", {
   html <- as.character(app_ui(get_tools(DEFAULT_TOOLS), options = app_options(local = TRUE)))
   tabs <- regmatches(html, gregexpr('data-value="[a-z]+"', html))[[1]]
-  expect_equal(unique(tabs), c('data-value="picker"', 'data-value="impute"', 'data-value="stats"'))
+  expect_equal(unique(tabs), c('data-value="import"', 'data-value="picker"', 'data-value="impute"', 'data-value="stats"'))
   expect_match(html, ">Imputation<")
   expect_match(html, 'id="impute-export_r-open"')
 })

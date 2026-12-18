@@ -1,9 +1,18 @@
 #' Launch a cherryPicker app
 #'
-#' Starts one of the package's apps. Without `data`, the app asks the user to
-#' upload a CSV or Parquet file and offers filtering first; this is the mode
+#' Starts one of the package's apps. Without `data`, the app opens on the
+#' Import tab, where the user uploads a CSV or Parquet file; this is the mode
 #' used for hosted deployments (shinyapps.io, Posit Connect). With `data`, the
-#' app starts with that dataset.
+#' app starts with that dataset and opens on the first tool's tab.
+#'
+#' @section Import tab:
+#' The first tab of every app. Upload a file (with data from R, a note says
+#' so and an upload replaces it; if that would clear removed rows,
+#' imputations or outlier rules, you are asked first), then optionally filter
+#' it: one control per column, a live row count, and "Apply Filters" /
+#' "Clear Filters". A preview and a column summary (type, missing and
+#' distinct values) follow. Save and load sessions from its sidebar. Other
+#' tabs say when filters are on.
 #'
 #' @section Selecting points:
 #' Drag on the plot to box-select points (lasso is in the plot toolbar);
@@ -43,8 +52,9 @@
 #' CSV" suggests `cherry_picker_imputed.csv`.
 #'
 #' @section Sessions:
-#' "Save Session" downloads the filters, removed rows and imputations as a
-#' JSON file; "Load Session" restores them for the same data later.
+#' On the Import tab, "Save Session" downloads the filters, removed rows,
+#' imputations and outlier rules as a JSON file; "Load Session" restores them
+#' for the same data later.
 #'
 #' @section Statistics tab:
 #' Choose numeric columns and statistics (counts, mean, median, quartiles,

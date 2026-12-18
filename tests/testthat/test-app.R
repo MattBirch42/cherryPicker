@@ -33,7 +33,7 @@ test_that("the page has no duplicate input ids in any mode", {
   for (preloaded in c(FALSE, TRUE)) {
     for (local in c(FALSE, TRUE)) {
       html <- as.character(app_ui(picker_tool(), preloaded, app_options(local = local)))
-      ids <- regmatches(html, gregexpr('id="[^"]+"', html))[[1]]
+      ids <- regmatches(html, gregexpr(' id="[^"]+"', html))[[1]]
       expect_equal(ids[duplicated(ids)], character(0))
     }
   }
@@ -110,6 +110,9 @@ test_that("upload, select, filter, export and re-upload work together", {
     lasso(session, 4)
     session$setInputs(`picker-remove-remove` = 3)
     session$setInputs(`data-file` = list(name = "second.csv", datapath = second))
+    # one row is removed, so the upload asks first
+    expect_match(counter_text(output), "Selected: 0 / 9")
+    session$setInputs(`data-replace` = 1)
     expect_match(counter_text(output), "Selected: 0 / 5")
 
     lasso(session, 3)

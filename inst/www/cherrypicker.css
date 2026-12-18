@@ -36,3 +36,10 @@
 .impute-info h5 { margin-top: 0; font-weight: bold; }
 .impute-value { margin-bottom: 8px; }
 .impute-summary td, .impute-summary th { white-space: nowrap; }
+/* Import tab: row count and Apply / Clear under the filters */
+.cp-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}

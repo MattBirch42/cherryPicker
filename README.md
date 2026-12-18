@@ -6,7 +6,7 @@ It has two apps:
 - **Cherry Picker** (`cherry_picker()`): pick out individual points on a scatter plot by hand, and export or remove those rows.
 - **Cherry Picker Stats** (`cherry_picker_stats()`): flag points with outlier tests and thresholds instead, and remove them in rounds.
 
-Both share the Imputation and Statistics tabs, filtering, exports and sessions.
+Both open with an Import tab (upload, filters, preview and sessions) and share the Imputation and Statistics tabs and exports. With data from R, they open straight on the first tool's tab.
 
 ---
 
@@ -23,8 +23,8 @@ Both share the Imputation and Statistics tabs, filtering, exports and sessions.
 - **Statistics tab**: pick numeric columns and statistics (counts, mean, median, quartiles, spread, skewness, kurtosis, and outlier counts by three rules). A table shows each statistic for the full data (after filters), after the rows you removed on the Picker tab, and with imputed values, with the changes. Export the table to R, with an optional comment, or to CSV.
 - **Outlier rules** (Cherry Picker Stats): flag points with IQR fences, robust or plain z-scores, percentile trims, fixed bounds, the generalised ESD test, a Hampel filter, or, for x and y together, regression residuals and Mahalanobis distance. Flagged points become red crosses on a view-only plot that draws each rule's cut-offs. Combine rules by any or all; edit thresholds and watch the flags move; remove flagged points and the rules run again on what's left. The removed rows record which round and which rules removed them.
 - **Sessions**: save your filters, removed rows, imputations and outlier rules to a file, and load them later to carry on where you left off.
-- **File support**: upload `.csv` or `.parquet` files (Parquet needs the `arrow` package), or pass a data frame, tibble or tsibble from R.
-- **Filtering**: optional filters for every column (date and date-time ranges, numeric sliders, value lists, and a text search for columns with many values), with a "filter first?" prompt for large uploads. The dialog reopens with your current filters.
+- **Import tab**: upload `.csv` or `.parquet` files (Parquet needs the `arrow` package), or pass a data frame, tibble or tsibble from R; data from R can be replaced by an upload, with a check before any removals, imputations or rules are lost. A preview and a column summary show what was loaded.
+- **Filtering**: optional filters for every column (date and date-time ranges, numeric sliders, value lists, and a text search for columns with many values), set on the Import tab with a live row count. Other tabs show when filters are on.
 - **Date detection**: text columns holding dates or date-times (including Excel serial dates) are converted when every value reads as one, and a notification says which. Turn it off with `detect_dates = FALSE`.
 
 ---
@@ -89,7 +89,8 @@ The code is split in layers, so new apps can reuse everything except their own p
 | `R/mod_*.R` | Shiny modules, one per piece of the screen |
 | `R/state_*.R` | Shared state: the selection (within a tool), removed rows, imputations and outlier rules (across tabs) |
 | `R/tool_*.R` | Tools, one tab each (Picker, Outliers, Imputation, Statistics). Each defines its own sidebar, main panel and server |
-| `R/app_shell.R` | The frame the tools run in: data upload, filtering, removals, tabs, footer |
+| `R/app_shell.R` | The frame the tools run in: tabs, removals, footer |
+| `R/import_tab.R` | The Import tab: data upload, filters, preview, column summary, sessions |
 | `R/app_config.R` | Shared settings such as the large-data threshold |
 | `R/run_app.R` | Exported launchers |
 

@@ -19,7 +19,7 @@ rules_html <- function(output) as.character(output$`outliers-rules-rules`$html)
 test_that("cherry_picker_stats() opens Outliers, Imputation and Statistics", {
   html <- as.character(app_ui(get_tools(STATS_TOOLS), options = app_options(local = TRUE)))
   tabs <- regmatches(html, gregexpr('data-value="[a-z]+"', html))[[1]]
-  expect_equal(unique(tabs), c('data-value="outliers"', 'data-value="impute"', 'data-value="stats"'))
+  expect_equal(unique(tabs), c('data-value="import"', 'data-value="outliers"', 'data-value="impute"', 'data-value="stats"'))
   expect_match(html, "Cherry Picker Stats")
   expect_match(html, "Remove Flagged Points")
   expect_match(html, "Without Flagged Points")
@@ -231,6 +231,8 @@ test_that("a new upload clears the rules, even while one is being edited", {
     expect_match(as.character(output$`outliers-rules-form_title`$html), "Editing rule 1")
 
     session$setInputs(`data-file` = list(name = "second.csv", datapath = second))
+    expect_length(data$outlier_rules$rules(), 1)   # asks first: a rule would be lost
+    session$setInputs(`data-replace` = 1)
     expect_length(data$outlier_rules$rules(), 0)
     expect_equal(data$outlier_rules$combine(), "any")
     expect_match(as.character(output$`outliers-rules-form_title`$html), "Add a rule")

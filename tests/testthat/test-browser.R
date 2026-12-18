@@ -224,3 +224,45 @@ test_that("editing a threshold moves the flags live, and removal starts a new ro
   expect_match(flagged_counter(app), "Flagged: 0 / 40")
   expect_match(app$get_text("#outliers-rules-round"), "Round 2")
 })
+test_that("upload mode opens on Import; data and filters are set up there", {
+  skip_if_no_browser()
+  dev <- requireNamespace("pkgload", quietly = TRUE) && pkgload::is_dev_package("cherryPicker")
+  withr::local_envvar(CHERRYPICKER_DEV_PATH = if (dev) normalizePath(test_path("..", "..")) else "")
+  app <- shinytest2::AppDriver$new(test_path("apps", "upload"), name = "upload",
+                                   width = 1300, height = 1000, load_timeout = 60000)
+  withr::defer(app$stop())
+
+  expect_equal(app$get_value(input = "tab"), "import")
+  # the Picker tab asks for data; the filters wait for it too
+  expect_false(app$get_js("$('#filter-apply').is(':visible')"))
+  app$set_inputs(tab = "picker")
+  expect_true(app$get_js("$('.alert:contains(\"Import data first\")').is(':visible')"))
+  app$set_inputs(tab = "import")
+
+  path <- withr::local_tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(a = 1:20, g = rep(c("x", "y"), 10)), path, row.names = FALSE)
+  app$upload_file(`data-file` = path)
+  app$wait_for_js("$('#filter-apply').is(':visible')")
+  expect_match(app$get_text("#data-note"), "Loaded")
+  expect_match(app$get_text("#filter-counter"), "Rows kept: 20 / 20")
+  expect_match(app$get_text("#import_columns"), "integer")
+
+  app$set_inputs(`filter-filter_1_2` = "x")
+  app$click("filter-apply")
+  app$wait_for_idle(duration = 300)
+  expect_match(app$get_text("#filter-counter"), "Rows kept: 10 / 20")
+
+  app$click("continue")
+  app$wait_for_idle(duration = 300)
+  expect_equal(app$get_value(input = "tab"), "picker")
+  expect_match(app$get_text("#filter_status"), "Filtered: 10 / 20 rows")
+  expect_match(app$get_text("#picker-counter-counter"), "/ 10")
+})
+
+test_that("data passed from R opens on the tool's tab, with a note on Import", {
+  skip_if_no_browser()
+  app <- start_picker()
+  expect_equal(app$get_value(input = "tab"), "picker")
+  app$set_inputs(tab = "import")
+  expect_match(app$get_text("#data-note"), "Data already imported from R")
+})

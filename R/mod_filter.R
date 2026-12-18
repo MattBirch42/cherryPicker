@@ -1,131 +1,136 @@
 #' Filter module
 #'
-#' "Filter Data" and "Clear Filters" buttons, the filter dialog with a live
-#' row count, and the "filter first?" prompt for large uploads.
+#' Filter controls drawn on the Import tab, one per column, with a live row
+#' count and "Apply Filters" / "Clear Filters" buttons. Nothing is filtered
+#' until Apply is pressed.
 #'
-#' The dialog opens with the filters currently applied, so they can be
-#' adjusted rather than rebuilt. Each opening uses fresh input ids, so values
-#' left over from an earlier dialog or dataset can never leak in.
+#' The controls are redrawn for each dataset, after Clear and when a session
+#' is loaded, each time with fresh input ids (`filter_<form>_<column>`), so
+#' values left over from an earlier form or dataset can never leak in. They
+#' start at the filters currently applied.
 #'
 #' @param id Module id.
-#' @param compact `TRUE` for small inline buttons (used in preloaded mode),
-#'   `FALSE` for full-width buttons side by side.
 #' @noRd
-mod_filter_ui <- function(id, compact = FALSE) {
+mod_filter_ui <- function(id) {
   ns <- shiny::NS(id)
-  open_label <- shiny::HTML("Optional:<br>Filter Data")
-  clear_label <- shiny::HTML("Optional:<br>Clear Filters")
-  if (compact) {
-    return(shiny::tagList(
-      shiny::actionButton(ns("open"), open_label),
-      shiny::actionButton(ns("clear"), clear_label)
-    ))
-  }
-  shiny::fluidRow(
-    shiny::column(width = 6, shiny::actionButton(ns("open"), open_label, width = "100%")),
-    shiny::column(width = 6, shiny::actionButton(ns("clear"), clear_label, width = "100%"))
+  shiny::tagList(
+    shiny::uiOutput(ns("note")),
+    shiny::uiOutput(ns("controls")),
+    shiny::div(
+      class = "cp-filter-bar",
+      shiny::uiOutput(ns("counter"), inline = TRUE),
+      shiny::actionButton(ns("apply"), "Apply Filters", class = "btn-primary"),
+      shiny::actionButton(ns("clear"), "Clear Filters")
+    )
   )
 }
 
 #' @param data Reactive returning the full dataset (from the data source).
 #' @param warn_large When `TRUE`, datasets over `LARGE_DATA_ROWS` rows get a
-#'   prompt to filter before anything is shown.
+#'   note suggesting filtering first.
 #' @return A list: reactives `data`, the filtered data frame (`NULL` until
-#'   the user has data to show), and `applied`, the filters currently
-#'   removing rows, keyed by column (see `active_filters()`); and
-#'   `set(values)`, which applies filter values without the dialog.
+#'   data is loaded), and `applied`, the filters currently removing rows,
+#'   keyed by column (see `active_filters()`); and `set(values)`, which
+#'   applies filter values directly, e.g. from a saved session.
 #' @noRd
 mod_filter_server <- function(id, data, warn_large = TRUE) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     filtered <- shiny::reactiveVal(NULL)
     applied <- shiny::reactiveVal(list())
-    # the open dialog: its number (part of every input id) and its specs
-    dialog <- shiny::reactiveVal(NULL)
+    # the drawn form: its number (part of every input id) and its specs
+    form <- shiny::reactiveVal(NULL)
 
-    # the values chosen in the dialog, keyed by column name
+    draw <- function() {
+      df <- shiny::isolate(data())
+      old <- shiny::isolate(form())
+      form(list(number = if (is.null(old)) 1 else old$number + 1, specs = filter_specs(df)))
+    }
+
+    # the values chosen in the form, keyed by column name
     chosen_values <- function() {
-      d <- dialog()
-      if (is.null(d)) return(list())
+      f <- form()
+      if (is.null(f)) return(list())
       present <- names(input)
-      cols <- names(d$specs)
+      cols <- names(f$specs)
       values <- lapply(seq_along(cols), function(i) {
-        input_id <- filter_input_id(d$number, i)
+        input_id <- filter_input_id(f$number, i)
         # not drawn yet: no filter
         if (!input_id %in% present) return(NULL)
-        control_value(d$specs[[i]], input[[input_id]])
+        control_value(f$specs[[i]], input[[input_id]])
       })
       stats::setNames(values, cols)
     }
 
-    show_all <- function() {
-      applied(list())
-      filtered(data())
+    apply_values <- function(values) {
+      df <- shiny::isolate(data())
+      filtered(apply_filters(df, values))
+      applied(active_filters(df, values))
     }
 
-    # ---- new dataset ----
+    show_all <- function() {
+      applied(list())
+      filtered(shiny::isolate(data()))
+    }
+
+    # ---- new dataset: everything shown, fresh controls ----
     shiny::observeEvent(data(), {
+      show_all()
+      draw()
+    })
+
+    output$note <- shiny::renderUI({
       df <- data()
+      shiny::req(df)
       if (warn_large && nrow(df) > LARGE_DATA_ROWS) {
-        applied(list())
-        shiny::showModal(large_data_dialog(df, ns))
-      } else {
-        show_all()
+        shiny::div(
+          class = "text-warning", style = "margin-bottom: 10px;",
+          sprintf(paste("This dataset has %s rows. Larger datasets may slow down the app;",
+                        "filtering first can help."), format(nrow(df), big.mark = ","))
+        )
       }
     })
 
-    shiny::observeEvent(input$proceed, {
-      shiny::removeModal()
-      show_all()
+    output$controls <- shiny::renderUI({
+      f <- form()
+      shiny::req(f)
+      if (length(f$specs) == 0) return(shiny::helpText("No columns can be filtered."))
+      controls <- filter_controls(f$specs, f$number, ns, shiny::isolate(applied()))
+      # three controls per row
+      rows <- split(controls, ceiling(seq_along(controls) / 3))
+      unname(lapply(rows, function(r) {
+        shiny::fluidRow(unname(lapply(r, function(ctl) shiny::column(4, ctl))))
+      }))
     })
-
-    # ---- filter dialog ----
-    open_dialog <- function() {
-      shiny::removeModal()
-      df <- data()
-      shiny::req(df)
-      number <- if (is.null(dialog())) 1 else dialog()$number + 1
-      specs <- filter_specs(df)
-      dialog(list(number = number, specs = specs))
-      current <- applied()
-      shiny::showModal(filter_dialog(ns))
-      output$controls <- shiny::renderUI(filter_controls(specs, number, ns, current))
-    }
-    shiny::observeEvent(input$open, open_dialog())
-    shiny::observeEvent(input$filter_first, open_dialog())
 
     output$counter <- shiny::renderUI({
       df <- data()
       shiny::req(df)
       shown <- nrow(apply_filters(df, chosen_values()))
-      shiny::tags$p(
-        paste0("Filtered rows: ", shown, " / ", nrow(df)),
-        style = "margin: 0; font-weight: bold;"
+      shiny::tags$span(
+        sprintf("Rows kept: %s / %s", format(shown, big.mark = ","),
+                format(nrow(df), big.mark = ",")),
+        style = "font-weight: bold; margin-right: 10px;"
       )
     })
 
     shiny::observeEvent(input$apply, {
-      shiny::removeModal()
-      values <- chosen_values()
-      filtered(apply_filters(data(), values))
-      applied(active_filters(data(), values))
+      shiny::req(data())
+      apply_values(chosen_values())
     })
 
-    shiny::observeEvent(input$cancel, {
-      shiny::removeModal()
+    shiny::observeEvent(input$clear, {
+      shiny::req(data())
       show_all()
+      draw()
     })
-
-    shiny::observeEvent(input$clear, show_all())
 
     list(
       data = shiny::reactive(filtered()),
       applied = shiny::reactive(applied()),
-      # apply filter values directly, e.g. from a saved session
       set = function(values) {
-        df <- shiny::isolate(data())
-        filtered(apply_filters(df, values))
-        applied(active_filters(df, values))
+        apply_values(values)
+        draw()
       }
     )
   })
@@ -134,8 +139,8 @@ mod_filter_server <- function(id, data, warn_large = TRUE) {
 #' Input id of a filter control (before namespacing)
 #'
 #' Ids are numbered rather than named after columns, so any column name works.
-#' @param number Dialog number.
-#' @param i Position of the column among the dialog's filters.
+#' @param number Form number.
+#' @param i Position of the column among the form's filters.
 #' @noRd
 filter_input_id <- function(number, i) {
   paste0("filter_", number, "_", i)
@@ -158,7 +163,7 @@ control_value <- function(spec, value) {
 #' One filter control per filterable column
 #'
 #' @param specs From `filter_specs()`.
-#' @param number Dialog number.
+#' @param number Form number.
 #' @param ns Namespace function of the filter module.
 #' @param current Filters currently applied, keyed by column; their controls
 #'   start at those values.
@@ -189,60 +194,22 @@ filter_control <- function(spec, input_id, value = NULL) {
     ),
     range = shiny::sliderInput(
       inputId = input_id, label = spec$label,
-      min = spec$min, max = spec$max, value = range_value
+      min = spec$min, max = spec$max, value = range_value, width = "100%"
     ),
     choices = shiny::selectizeInput(
       inputId = input_id, label = spec$label,
       choices = spec$choices,
       selected = if (is.null(value)) spec$choices else value,
-      multiple = TRUE,
+      multiple = TRUE, width = "100%",
       options = list(plugins = list("remove_button"))
     ),
     search = shiny::textInput(
       inputId = input_id,
       label = paste0(spec$label, ", ", spec$n_values, " distinct values"),
       value = if (is.null(value)) "" else value$text,
-      placeholder = "Show rows containing this text (blank for all)",
+      placeholder = "Rows containing this text (blank for all)",
       width = "100%"
     ),
     stop("No filter control for spec type '", spec$type, "'", call. = FALSE)
-  )
-}
-
-#' @noRd
-filter_dialog <- function(ns) {
-  shiny::modalDialog(
-    title = "Filter Data",
-    shiny::uiOutput(ns("controls")),
-    footer = shiny::tagList(
-      shiny::div(
-        style = "flex-grow: 1; text-align: left;",
-        shiny::uiOutput(ns("counter"), inline = TRUE)
-      ),
-      shiny::div(
-        style = "flex-shrink: 0;",
-        shiny::actionButton(ns("apply"), "Apply Filters"),
-        shiny::actionButton(ns("cancel"), "Cancel Filters")
-      )
-    ),
-    size = "l",
-    easyClose = FALSE
-  )
-}
-
-#' @noRd
-large_data_dialog <- function(df, ns) {
-  shiny::modalDialog(
-    title = "Large Data Warning",
-    shiny::p(
-      paste0("Your dataset has ", nrow(df), " rows and ", ncol(df),
-             " columns. Larger datasets may slow down the app. ",
-             "Do you want to filter the data first?")
-    ),
-    footer = shiny::tagList(
-      shiny::actionButton(ns("proceed"), "Proceed without filtering"),
-      shiny::actionButton(ns("filter_first"), "Filter data")
-    ),
-    easyClose = FALSE
   )
 }
