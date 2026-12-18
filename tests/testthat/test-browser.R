@@ -160,3 +160,52 @@ test_that("remove mode deselects with a box", {
   drag_everything(app)
   expect_match(counter(app), "Selected: 0 / 50")
 })
+
+
+# ---- cherry_picker_stats(): the Outliers tab ----
+
+test_that("outlier rules flag points on a view-only plot, with their cut-offs", {
+  skip_if_no_browser()
+  app <- start_stats()
+  expect_match(flagged_counter(app), "Flagged: 0 / 50")
+  expect_equal(outlier_plot(app)$dragmode, "zoom")
+
+  app$set_inputs(`outliers-rules-test` = "iqr")
+  app$set_inputs(`outliers-rules-var1` = "y")
+  app$click("outliers-rules-add")
+  app$wait_for_idle(duration = 1000)
+  expect_match(flagged_counter(app), "Flagged: 2 / 50")
+  shown <- outlier_plot(app)
+  expect_equal(sort(unlist(shown$red)), c(150, 200))
+  expect_equal(shown$shapes, 2)   # the two IQR fences across y
+
+  # a drag zooms; it never changes which points are flagged
+  drag_box(app, unlist(point_position(app, 1, 1, "outliers-scatter-plot")),
+           unlist(point_position(app, 25, 25, "outliers-scatter-plot")))
+  expect_match(flagged_counter(app), "Flagged: 2 / 50")
+})
+
+test_that("editing a threshold moves the flags live, and removal starts a new round", {
+  skip_if_no_browser()
+  app <- start_stats()
+  app$set_inputs(`outliers-rules-test` = "bounds")
+  app$set_inputs(`outliers-rules-var1` = "y")
+  app$wait_for_idle(duration = 500)
+  app$set_inputs(`outliers-rules-param_min` = 0, `outliers-rules-param_max` = 160)
+  app$click("outliers-rules-add")
+  app$wait_for_idle(duration = 1000)
+  expect_match(flagged_counter(app), "Flagged: 1 / 50")
+
+  app$run_js("Shiny.setInputValue('outliers-rules-edit', 1, {priority: 'event'})")
+  app$wait_for_idle(duration = 1000)
+  app$set_inputs(`outliers-rules-param_max` = 40)
+  app$wait_for_idle(duration = 1000)
+  expect_match(flagged_counter(app), "Flagged: 10 / 50")
+  expect_length(unlist(outlier_plot(app)$red), 10)
+
+  app$click("outliers-rules-done")
+  app$click("outliers-remove-remove")
+  app$wait_for_idle(duration = 1500)
+  expect_match(flagged_counter(app), "Flagged: 0 / 40")
+  expect_match(app$get_text("#outliers-rules-round"), "Round 2")
+})

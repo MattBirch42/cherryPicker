@@ -9,16 +9,24 @@
 #' - box or lasso adds the points to the selection, or removes them when
 #'   "Remove from selection" is chosen above the plot
 #'
+#' With `selectable = FALSE` the plot is view-only: the selection is shown
+#' (for example the rows flagged by outlier rules) but cannot be changed on
+#' the plot, and dragging zooms. Guides (outlier cut-offs, a regression
+#' band, an ellipse) can be drawn on it.
+#'
 #' @param id Module id.
+#' @param selectable Must match the server's `selectable`.
 #' @noRd
-mod_scatter_select_ui <- function(id) {
+mod_scatter_select_ui <- function(id, selectable = TRUE) {
   ns <- shiny::NS(id)
   shiny::tagList(
-    shiny::radioButtons(
-      ns("mode"), "Box / lasso:",
-      choices = c("Add to selection" = "add", "Remove from selection" = "remove"),
-      inline = TRUE
-    ),
+    if (selectable) {
+      shiny::radioButtons(
+        ns("mode"), "Box / lasso:",
+        choices = c("Add to selection" = "add", "Remove from selection" = "remove"),
+        inline = TRUE
+      )
+    },
     plotly::plotlyOutput(ns("plot"))
   )
 }
@@ -27,8 +35,12 @@ mod_scatter_select_ui <- function(id) {
 #' @param vars Reactive named list with `x` and `y` column names (from
 #'   `mod_var_select_server()`).
 #' @param selection Shared selection from `new_selection()`.
+#' @param selectable `FALSE` for a view-only plot.
+#' @param guides Optional reactive list of guides from `rule_guides()`,
+#'   drawn on the plot and updated in place when they change.
 #' @noRd
-mod_scatter_select_server <- function(id, data, vars, selection) {
+mod_scatter_select_server <- function(id, data, vars, selection, selectable = TRUE,
+                                      guides = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
     # unique per module instance, so several plots can live on one page
     source <- session$ns("plot")
@@ -38,9 +50,16 @@ mod_scatter_select_server <- function(id, data, vars, selection) {
     # the user's zoom, reapplied when the plot is redrawn for new data
     zoom <- shiny::reactiveVal(list())
 
+    shapes <- shiny::reactive({
+      if (is.null(guides)) return(list())
+      v <- vars()
+      shiny::req(data(), v$x, v$y)
+      guide_shapes(guides(), data(), v$x, v$y)
+    })
+
     # The plot is redrawn only when the data or the axes change. Selection
-    # changes update the red points in place (below), which keeps the zoom
-    # and avoids sending every point again.
+    # and guide changes update the plot in place (below), which keeps the
+    # zoom and avoids sending every point again.
     output$plot <- plotly::renderPlotly({
       v <- vars()
       shiny::req(data())
@@ -55,21 +74,30 @@ mod_scatter_select_server <- function(id, data, vars, selection) {
         highlight_ids = shiny::isolate(selection$ids()),
         source = source,
         ranges = shiny::isolate(zoom()),
-        bar_click_input = session$ns("bar_click")
+        bar_click_input = if (selectable) session$ns("bar_click"),
+        selectable = selectable,
+        shapes = shiny::isolate(shapes())
       )
       drawn(TRUE)
       p
     })
 
+    proxy <- function() plotly::plotlyProxy("plot", session)
     shiny::observeEvent(selection$ids(), {
       shiny::req(drawn(), data())
       v <- vars()
       shiny::req(v$x, v$y)
       plotly::plotlyProxyInvoke(
-        plotly::plotlyProxy("plot", session), "restyle",
+        proxy(), "restyle",
         highlight_update(data(), v$x, v$y, selection$ids()), list(HIGHLIGHT_TRACE)
       )
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
+    if (!is.null(guides)) {
+      shiny::observeEvent(shapes(), {
+        shiny::req(drawn())
+        plotly::plotlyProxyInvoke(proxy(), "relayout", list(shapes = shapes()))
+      }, ignoreInit = TRUE)
+    }
 
     shiny::observeEvent(vars(), zoom(list()))
     shiny::observeEvent(plot_event("plotly_relayout"), {
@@ -82,6 +110,8 @@ mod_scatter_select_server <- function(id, data, vars, selection) {
       shiny::req(drawn())
       plotly::event_data(event, source = source, priority = "event")
     }
+    if (!selectable) return(invisible(NULL))
+
     event_ids <- function(ed) {
       if (is.null(ed) || is.null(ed$customdata)) return(NULL)
       clean_ids(ed$customdata)

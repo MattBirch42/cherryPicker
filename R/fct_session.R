@@ -7,6 +7,8 @@
 #   - the filters applied
 #   - the removed rows, batch by batch (so Undo still works)
 #   - the imputation recipes
+#   - the outlier rules and how they combine (cherry_picker_stats());
+#     optional, so files saved before rules existed still load
 #
 # The Picker's selection is not saved. Row ids are row numbers in the data
 # as loaded, so a session only fits the same data: loading checks the rows
@@ -22,8 +24,11 @@ SESSION_FILE_NAME <- "cherry_picker_session.json"
 #' @param filters Applied filters, keyed by column (see `active_filters()`).
 #' @param batches Removed row ids, a list of batches.
 #' @param recipes Imputation recipes.
+#' @param rules Outlier rules (see `new_rule()`).
+#' @param combine How the rules combine, `"any"` or `"all"`.
 #' @noRd
-session_state <- function(data, name, filters = list(), batches = list(), recipes = list()) {
+session_state <- function(data, name, filters = list(), batches = list(), recipes = list(),
+                          rules = list(), combine = "any") {
   list(
     cherry_picker_session = SESSION_FORMAT,
     saved_at = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"),
@@ -31,7 +36,9 @@ session_state <- function(data, name, filters = list(), batches = list(), recipe
                    rows = nrow(data), columns = user_columns(data)),
     filters = lapply(filters, encode_filter),
     removed = lapply(batches, as.integer),
-    imputations = unname(lapply(recipes, function(r) Filter(Negate(is.null), unclass(r))))
+    imputations = unname(lapply(recipes, function(r) Filter(Negate(is.null), unclass(r)))),
+    outliers = list(combine = combine,
+                    rules = unname(lapply(rules, function(r) Filter(Negate(is.null), unclass(r)))))
   )
 }
 
@@ -43,8 +50,9 @@ session_to_json <- function(state) {
 
 #' Read a session file
 #'
-#' @return The session, with filters, removals and recipes turned back into
-#'   their R forms: `dataset`, `filters`, `batches`, `recipes`. Errors with a
+#' @return The session, with filters, removals, recipes and rules turned back
+#'   into their R forms: `dataset`, `filters`, `batches`, `recipes`,
+#'   `rules`, `combine`. Errors with a
 #'   readable message for files that are not cherryPicker sessions.
 #' @noRd
 read_session <- function(path) {
@@ -69,7 +77,16 @@ read_session <- function(path) {
         groups = as_text(r$groups), predictors = as_text(r$predictors),
         order = if (length(r$order)) as_text(r$order), seed = as.integer(unlist(r$seed))
       )
-    })
+    }),
+    rules = lapply(state$outliers$rules, function(r) {
+      new_rule(
+        test = as_text(r$test), variables = as_text(r$variables),
+        params = lapply(r$params, function(v) as.numeric(unlist(v))),
+        side = if (length(r$side)) as_text(r$side) else "both",
+        order = if (length(r$order)) as_text(r$order)
+      )
+    }),
+    combine = if (identical(as_text(state$outliers$combine), "all")) "all" else "any"
   )
 }
 
@@ -90,6 +107,7 @@ check_session <- function(session, data) {
          call. = FALSE)
   }
   check_recipe_types(session$recipes, data)
+  check_rule_columns(session$rules, data)
   invisible(session)
 }
 
@@ -125,8 +143,9 @@ decode_filter <- function(f) {
 #' @noRd
 describe_session <- function(session) {
   removed <- length(unlist(session$batches))
-  sprintf("Loaded session: %d filter%s, %s removed, %d imputation%s.",
-          length(session$filters), if (length(session$filters) == 1) "" else "s",
-          rows_label(removed),
-          length(session$recipes), if (length(session$recipes) == 1) "" else "s")
+  plural <- function(n, word) sprintf("%d %s%s", n, word, if (n == 1) "" else "s")
+  rules <- if (length(session$rules)) paste0(", ", plural(length(session$rules), "outlier rule"))
+  sprintf("Loaded session: %s, %s removed, %s%s.",
+          plural(length(session$filters), "filter"), rows_label(removed),
+          plural(length(session$recipes), "imputation"), if (is.null(rules)) "" else rules)
 }

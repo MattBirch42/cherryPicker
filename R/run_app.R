@@ -62,7 +62,8 @@
 #' columns were converted. Set `detect_dates = FALSE` to keep text as text.
 #'
 #' @param tools Which tools to show, one tab each, in order: `"picker"` (the
-#'   scatter plot), `"impute"` (imputation) and `"stats"` (the statistics
+#'   scatter plot), `"outliers"` (points flagged by outlier tests, see
+#'   [cherry_picker_stats()]), `"impute"` (imputation) and `"stats"` (the statistics
 #'   table). All three by default; `"picker"` alone gives the picker without
 #'   tabs.
 #' @param data Optional dataset (data.frame, tibble, tsibble, etc.).
@@ -136,6 +137,50 @@ run_app <- function(tools = DEFAULT_TOOLS, data = NULL, local = interactive(),
 #' }
 cherry_picker <- function(df, detect_dates = TRUE) {
   run_app(data = df, detect_dates = detect_dates, data_name = deparse1(substitute(df)))
+}
+
+#' Cherry Picker Stats
+#'
+#' The Cherry Picker app with outlier tests instead of hand-picking. On the
+#' Outliers tab, add rules (a test, its variables and thresholds); points
+#' they flag turn red on the plot, which shows each rule's cut-offs. Flagged
+#' rows can be exported, or removed; the rules then run again on the rows
+#' left, so outliers can be removed in rounds. The Imputation and Statistics
+#' tabs work as in [cherry_picker()].
+#'
+#' @section Outlier tests:
+#' One variable:
+#' - **IQR fences (Tukey)**: below Q1 - k IQR or above Q3 + k IQR (k = 1.5).
+#' - **Robust z-score**: |0.6745 (x - median) / MAD| above 3.5.
+#' - **z-score**: more than z standard deviations from the mean (z = 3).
+#' - **Percentile trim**: outside chosen percentiles (1 and 99).
+#' - **Fixed bounds**: outside a minimum and maximum you set.
+#' - **Generalised ESD (Rosner)**: up to a set number of outliers, at a
+#'   significance level (0.05); assumes roughly normal data.
+#' - **Hampel filter**: far from the median of neighbouring values, in the
+#'   order of a chosen column; for series.
+#'
+#' Two variables (x and y):
+#' - **Regression residuals**: standardised residuals of y on x beyond z (3).
+#' - **Mahalanobis distance**: outside the ellipse holding a chosen share
+#'   (0.999) of a two-variable normal cloud.
+#'
+#' One-variable tests can flag both sides, high values only or low values
+#' only. A row is flagged when it breaks any rule, or, if chosen, every rule.
+#' Exports record the rules in their context, and saved sessions keep them.
+#'
+#' @inheritParams cherry_picker
+#' @return A Shiny app object. It starts when printed.
+#' @seealso [cherry_picker()] to pick points by hand; [run_app()] with
+#'   `tools = c("outliers", "impute", "stats")` for upload mode.
+#' @export
+#' @examples
+#' \dontrun{
+#' cherry_picker_stats(mtcars)
+#' }
+cherry_picker_stats <- function(df, detect_dates = TRUE) {
+  run_app(STATS_TOOLS, data = df, detect_dates = detect_dates,
+          data_name = deparse1(substitute(df)))
 }
 
 # Kept so existing deployments that call cherryPicker:::run_cherry_picker()

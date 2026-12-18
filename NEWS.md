@@ -1,3 +1,31 @@
+# cherryPicker 0.7.0
+
+## New app: `cherry_picker_stats()`
+
+* A second app in the package: the Cherry Picker with outlier tests instead
+  of hand-picking. Its Outliers tab replaces the Picker; the Imputation and
+  Statistics tabs are the same.
+* Add rules: a test, its variable(s) and thresholds. Flagged points turn red
+  on a view-only plot (dragging zooms), which draws each rule's cut-offs,
+  regression band or ellipse. "edit" on a rule applies changes as you make
+  them, so the flags follow the thresholds.
+* Tests: IQR fences, robust z-score (median/MAD), z-score, percentile trim,
+  fixed bounds, generalised ESD (Rosner), Hampel filter, and for x and y
+  together, regression residuals and Mahalanobis distance. One-variable
+  tests can flag high values, low values or both.
+* A row is flagged when it breaks any rule, or every rule if chosen. The
+  flagged rows table says which rules flag each row.
+* "Remove Flagged Points" removes them; the rules then run again on the rows
+  left, in rounds. Undo and Restore work as on the Picker.
+* Exports record the rules (`context$outlier_rules`, `context$rules_combined`);
+  sessions save and load them. Older session files still load.
+* Upload mode: `run_app(c("outliers", "impute", "stats"))`.
+
+## Other
+
+* The Statistics tab's outlier counts now share their cut-offs with the
+  outlier tests, so both apps always agree. The counts are unchanged.
+
 # cherryPicker 0.6.0
 
 ## New features

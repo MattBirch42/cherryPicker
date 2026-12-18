@@ -29,6 +29,8 @@
 #'     rows with imputed values, and the details of each imputed value
 #'   - `data$imputations`: the shared imputation recipes (see
 #'     `new_imputations()`)
+#'   - `data$outlier_rules`: the shared outlier rules (see
+#'     `new_outlier_rules()`)
 #'   - `data$filters()`: the filters removing rows, keyed by column
 #'   - `data$name()`: the dataset's name (file name, or name in R)
 #'
@@ -59,6 +61,7 @@ new_tool <- function(id, title, ui, server, tab_label = title) {
 available_tools <- function() {
   list(
     picker = picker_tool,
+    outliers = outliers_tool,
     impute = impute_tool,
     stats = stats_tool
   )
@@ -66,6 +69,8 @@ available_tools <- function() {
 
 # Tools opened by run_app() and cherry_picker(), in tab order.
 DEFAULT_TOOLS <- c("picker", "impute", "stats")
+# Tools opened by cherry_picker_stats(), in tab order.
+STATS_TOOLS <- c("outliers", "impute", "stats")
 
 #' Look up a tool by id, or pass a tool object through
 #' @noRd

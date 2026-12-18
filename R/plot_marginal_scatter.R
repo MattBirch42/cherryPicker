@@ -17,11 +17,15 @@
 #' @param bar_click_input Optional Shiny input id. When given, clicking a
 #'   histogram bar sends the row ids of the points in that bar to this input
 #'   (see `bar_click_js()`).
+#' @param selectable `FALSE` for a view-only plot: zoom instead of box
+#'   select, no box or lasso tools, no click events.
+#' @param shapes Optional plotly shapes to draw, e.g. from `guide_shapes()`.
 #' @return A plotly object.
 #' @noRd
 make_marginal_scatter <- function(df, xvar, yvar, highlight_ids = NULL,
                                   source = "scatterplot", ranges = NULL,
-                                  bar_click_input = NULL) {
+                                  bar_click_input = NULL, selectable = TRUE,
+                                  shapes = NULL) {
   hi <- selected_rows(df, highlight_ids)
   scatter <- plotly::plot_ly(
     data = df,
@@ -51,20 +55,84 @@ make_marginal_scatter <- function(df, xvar, yvar, highlight_ids = NULL,
     which_layout = "merge"
   ) %>% plotly::layout(
     showlegend = FALSE,
-    dragmode = "select",  # box select by default; lasso is in the toolbar
+    # box select by default (lasso is in the toolbar); zoom when view-only
+    dragmode = if (selectable) "select" else "zoom",
     xaxis = x_axis,
     yaxis2 = y_axis
-  ) %>% plotly::config(modeBarButtonsToAdd = c("select2d", "lasso2d"))
+  )
+  # set directly: subplot() keeps its own (empty) shapes over layout(shapes =)
+  if (length(shapes)) p$x$layout$shapes <- shapes
+  p <- if (selectable) {
+    plotly::config(p, modeBarButtonsToAdd = c("select2d", "lasso2d"))
+  } else {
+    plotly::config(p, modeBarButtonsToRemove = c("select2d", "lasso2d"))
+  }
 
   p$x$source <- source
-  p <- plotly::event_register(p, "plotly_click")
-  p <- plotly::event_register(p, "plotly_selected")
+  if (selectable) {
+    p <- plotly::event_register(p, "plotly_click")
+    p <- plotly::event_register(p, "plotly_selected")
+  }
   p <- plotly::event_register(p, "plotly_relayout")
   if (!is.null(bar_click_input)) {
     p <- htmlwidgets::onRender(p, bar_click_js(), data = list(input = bar_click_input))
   }
   p
 }
+
+#' plotly shapes for outlier rule guides (see `rule_guides()`)
+#'
+#' Draws each guide on the scatter part of the plot when its variables are
+#' on the axes: cut-off lines across the plot, the regression line with its
+#' band, the Mahalanobis ellipse. A guide for variables in the other order
+#' is drawn with its axes swapped; guides for other variables are left out.
+#'
+#' @param guides A list of guides from `rule_guides()`.
+#' @param df The plotted data, for the extent of lines.
+#' @param xvar,yvar Plotted columns.
+#' @return A list of plotly shapes.
+#' @noRd
+guide_shapes <- function(guides, df, xvar, yvar) {
+  style <- list(color = GUIDE_COLOUR, width = 1.5, dash = "dash")
+  segment <- function(x0, y0, x1, y1, dash = "dash") {
+    list(type = "line", xref = "x", yref = "y2", x0 = x0, y0 = y0, x1 = x1, y1 = y1,
+         line = utils::modifyList(style, list(dash = dash)))
+  }
+  shapes <- lapply(guides, function(g) {
+    if (g$kind == "cutoffs") {
+      c(
+        if (g$variable == xvar) lapply(g$values, function(v) {
+          list(type = "line", xref = "x", yref = "y2 domain", x0 = v, x1 = v, y0 = 0, y1 = 1,
+               line = style)
+        }),
+        if (g$variable == yvar) lapply(g$values, function(v) {
+          list(type = "line", xref = "x domain", yref = "y2", x0 = 0, x1 = 1, y0 = v, y1 = v,
+               line = style)
+        })
+      )
+    } else {
+      swapped <- identical(c(g$x, g$y), c(yvar, xvar))
+      if (!identical(c(g$x, g$y), c(xvar, yvar)) && !swapped) return(NULL)
+      to_axes <- function(px, py) if (swapped) list(px = py, py = px) else list(px = px, py = py)
+      if (g$kind == "line") {
+        ends <- range(df[[g$x]], na.rm = TRUE)
+        offsets <- c(0, switch(if (is.null(g$side)) "both" else g$side,
+                               both = c(-1, 1), high = 1, low = -1) * g$band)
+        lapply(offsets, function(o) {
+          p <- to_axes(ends, g$intercept + g$slope * ends + o)
+          segment(p$px[1], p$py[1], p$px[2], p$py[2], dash = if (o == 0) "solid" else "dash")
+        })
+      } else {
+        p <- to_axes(g$px, g$py)
+        path <- paste0("M ", paste(p$px, p$py, sep = ",", collapse = " L "), " Z")
+        list(list(type = "path", xref = "x", yref = "y2", path = path, line = style))
+      }
+    }
+  })
+  unlist(shapes, recursive = FALSE)
+}
+
+GUIDE_COLOUR <- "#d62728"
 
 # Positions (0-based, as plotly counts) of the traces: the top histogram,
 # the empty corner, the grey points, the red highlighted points and the right

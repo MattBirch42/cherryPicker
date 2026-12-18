@@ -1,6 +1,7 @@
 #' Save and load session module
 #'
-#' "Save Session" downloads the filters, removed rows and imputations as a
+#' "Save Session" downloads the filters, removed rows, imputations and outlier
+#' rules as a
 #' JSON file (see `fct_session.R`); "Load Session" restores them from such a
 #' file, after checking it was saved for the same data.
 #'
@@ -21,8 +22,10 @@ mod_session_ui <- function(id) {
 #' @param filter The filter module's return value (see `mod_filter_server()`).
 #' @param removals Shared removals from `new_removals()`.
 #' @param imputations Shared imputations from `new_imputations()`.
+#' @param outlier_rules Shared outlier rules from `new_outlier_rules()`.
 #' @noRd
-mod_session_server <- function(id, data, name, filter, removals, imputations) {
+mod_session_server <- function(id, data, name, filter, removals, imputations,
+                               outlier_rules = new_outlier_rules()) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -30,7 +33,8 @@ mod_session_server <- function(id, data, name, filter, removals, imputations) {
       filename = function() SESSION_FILE_NAME,
       content = function(file) {
         state <- session_state(data(), name(), filter$applied(), removals$batches(),
-                               imputations$recipes())
+                               imputations$recipes(), outlier_rules$rules(),
+                               outlier_rules$combine())
         writeLines(session_to_json(state), file, useBytes = TRUE)
       }
     )
@@ -41,7 +45,7 @@ mod_session_server <- function(id, data, name, filter, removals, imputations) {
       }
       shiny::showModal(shiny::modalDialog(
         title = "Load a saved session",
-        shiny::p("Restores filters, removed rows and imputations saved for this data. ",
+        shiny::p("Restores filters, removed rows, imputations and outlier rules saved for this data. ",
                  "They replace the current ones."),
         shiny::fileInput(ns("file"), NULL, accept = c(".json", "application/json"),
                          placeholder = SESSION_FILE_NAME),
@@ -59,6 +63,7 @@ mod_session_server <- function(id, data, name, filter, removals, imputations) {
       filter$set(loaded$filters)
       removals$load(loaded$batches)
       imputations$reset(loaded$recipes)
+      outlier_rules$reset(loaded$rules, loaded$combine)
       shiny::removeModal()
       shiny::showNotification(describe_session(loaded), type = "message")
     })

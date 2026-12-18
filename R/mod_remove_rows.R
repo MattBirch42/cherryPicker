@@ -13,8 +13,9 @@
 #' after a restore, until the filters are cleared.
 #'
 #' @param id Module id.
+#' @param remove_label Label of the remove button.
 #' @noRd
-mod_remove_rows_ui <- function(id) {
+mod_remove_rows_ui <- function(id, remove_label = "Remove Selected Data from Session") {
   ns <- shiny::NS(id)
   button <- function(input_id, label, icon) {
     shiny::div(
@@ -23,7 +24,7 @@ mod_remove_rows_ui <- function(id) {
     )
   }
   shiny::tagList(
-    button("remove", "Remove Selected Data from Session", "eye-slash"),
+    button("remove", remove_label, "eye-slash"),
     button("undo", "Undo Last Removal", "rotate-left"),
     button("restore", "Restore Original Data", "arrows-rotate"),
     shiny::uiOutput(ns("status"))

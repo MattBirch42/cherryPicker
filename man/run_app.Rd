@@ -14,7 +14,8 @@ run_app(
 }
 \arguments{
 \item{tools}{Which tools to show, one tab each, in order: \code{"picker"} (the
-scatter plot), \code{"impute"} (imputation) and \code{"stats"} (the statistics
+scatter plot), \code{"outliers"} (points flagged by outlier tests, see
+\code{\link[=cherry_picker_stats]{cherry_picker_stats()}}), \code{"impute"} (imputation) and \code{"stats"} (the statistics
 table). All three by default; \code{"picker"} alone gives the picker without
 tabs.}
 

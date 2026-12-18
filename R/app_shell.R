@@ -109,14 +109,17 @@ app_server <- function(tools, preloaded_data = NULL, options = app_options(), da
 
     removals <- new_removals()
     imputations <- new_imputations()
+    outlier_rules <- new_outlier_rules()
     # row ids restart at 1 for every file, so a new dataset starts with
-    # nothing removed or imputed
+    # nothing removed or imputed. Outlier rules name columns, so they go too.
     shiny::observeEvent(source$data(), {
       removals$reset()
       imputations$reset()
+      outlier_rules$reset()
     })
 
-    mod_session_server("session", source$data, source$name, filter, removals, imputations)
+    mod_session_server("session", source$data, source$name, filter, removals, imputations,
+                       outlier_rules)
 
     data <- list(
       raw = source$data,
@@ -125,6 +128,7 @@ app_server <- function(tools, preloaded_data = NULL, options = app_options(), da
       removals = removals,
       imputed = imputations$result(filter$data, removals$removed),
       imputations = imputations,
+      outlier_rules = outlier_rules,
       filters = filter$applied,
       name = source$name
     )

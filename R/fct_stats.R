@@ -97,27 +97,24 @@ excess_kurtosis <- function(v) {
   central_moment(v, 4) / m2^2 - 3
 }
 
+# The outlier counts use the same cut-offs as the outlier tests of
+# fct_outliers.R, so the Statistics tab and the Outliers tab agree.
+
+#' Number of values outside two cut-offs; NA when there are none
 #' @noRd
-count_iqr_outliers <- function(v) {
-  q <- unname(stats::quantile(v, c(0.25, 0.75)))
-  fence <- 1.5 * (q[2] - q[1])
-  sum(v < q[1] - fence | v > q[2] + fence)
+count_outside <- function(v, cutoffs) {
+  if (is.null(cutoffs)) return(NA_real_)
+  sum(v < cutoffs[1] | v > cutoffs[2])
 }
 
 #' @noRd
-count_mad_outliers <- function(v) {
-  med <- stats::median(v)
-  mad <- stats::median(abs(v - med))
-  if (mad == 0) return(NA_real_)
-  sum(abs(0.6745 * (v - med) / mad) > 3.5)
-}
+count_iqr_outliers <- function(v) count_outside(v, iqr_cutoffs(v, 1.5))
 
 #' @noRd
-count_z_outliers <- function(v) {
-  s <- stats::sd(v)
-  if (s == 0) return(NA_real_)
-  sum(abs((v - mean(v)) / s) > 3)
-}
+count_mad_outliers <- function(v) count_outside(v, mad_cutoffs(v, 3.5))
+
+#' @noRd
+count_z_outliers <- function(v) count_outside(v, z_cutoffs(v, 3))
 
 #' Columns statistics can be computed for
 #'

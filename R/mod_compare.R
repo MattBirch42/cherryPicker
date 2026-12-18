@@ -4,11 +4,12 @@
 #' selected rows, and its own variable picker.
 #'
 #' @param id Module id.
+#' @param what Which points are left out, for the button's label.
 #' @noRd
-mod_compare_ui <- function(id) {
+mod_compare_ui <- function(id, what = "Selected") {
   shiny::actionButton(
     shiny::NS(id)("open"),
-    shiny::HTML("Visualize Dataset<br>Without Selected Points")
+    shiny::HTML(paste0("Visualize Dataset<br>Without ", what, " Points"))
   )
 }
 
