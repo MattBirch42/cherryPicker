@@ -50,10 +50,17 @@ mod_scatter_select_server <- function(id, data, vars, selection, selectable = TR
     # the user's zoom, reapplied when the plot is redrawn for new data
     zoom <- shiny::reactiveVal(list())
 
+    # the axes, once they are columns of the data: after a new upload the
+    # old axes linger until the variable pickers catch up
+    axes <- function() {
+      v <- vars()
+      shiny::req(data(), v$x, v$y, all(c(v$x, v$y) %in% names(data())))
+      v
+    }
+
     shapes <- shiny::reactive({
       if (is.null(guides)) return(list())
-      v <- vars()
-      shiny::req(data(), v$x, v$y)
+      v <- axes()
       guide_shapes(guides(), data(), v$x, v$y)
     })
 
@@ -84,9 +91,8 @@ mod_scatter_select_server <- function(id, data, vars, selection, selectable = TR
 
     proxy <- function() plotly::plotlyProxy("plot", session)
     shiny::observeEvent(selection$ids(), {
-      shiny::req(drawn(), data())
-      v <- vars()
-      shiny::req(v$x, v$y)
+      shiny::req(drawn())
+      v <- axes()
       plotly::plotlyProxyInvoke(
         proxy(), "restyle",
         highlight_update(data(), v$x, v$y, selection$ids()), list(HIGHLIGHT_TRACE)

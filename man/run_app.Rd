@@ -45,7 +45,8 @@ app starts with that dataset.
 \section{Selecting points}{
 
 Drag on the plot to box-select points (lasso is in the plot toolbar);
-click a point to select it, or click a red point to deselect it. Click a
+click a point to select it, or click a selected point (a red cross) to
+deselect it. Click a
 histogram bar to select all its points, and again to deselect them. Choose
 "Remove from selection" above the plot to make box and lasso deselect.
 }

@@ -45,8 +45,12 @@ Two variables (x and y):
 }
 
 One-variable tests can flag both sides, high values only or low values
-only. A row is flagged when it breaks any rule, or, if chosen, every rule.
-Exports record the rules in their context, and saved sessions keep them.
+only. Flagged points are red crosses; cut-off lines are clipped to the
+plotted data, so a far-off threshold does not squash the plot. A row is
+flagged when it breaks any rule, or, if chosen, every rule.
+Exports record the rules in their \code{context}, with \code{removal_rounds}: each
+removed row's round and the rules that flagged it (also shown under "View
+removed rows"). Saved sessions keep the rules.
 }
 
 \examples{

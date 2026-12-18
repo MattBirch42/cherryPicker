@@ -170,14 +170,29 @@ test_that("outlier rules flag points on a view-only plot, with their cut-offs", 
   expect_match(flagged_counter(app), "Flagged: 0 / 50")
   expect_equal(outlier_plot(app)$dragmode, "zoom")
 
-  app$set_inputs(`outliers-rules-test` = "iqr")
+  # hovering a test in the dropdown shows its description and caution
+  tip <- app$get_js("(() => {
+    const s = document.getElementById('outliers-rules-test').selectize;
+    // selectize fills its list when focused
+    s.focus(); s.refreshOptions(false); s.open();
+    const option = document.querySelector('.selectize-dropdown [data-value=\"percentile\"][title]');
+    const title = option ? option.getAttribute('title') : null;
+    s.close(); s.blur();
+    return title;
+  })()")
+  expect_match(tip, "Always flags about this share of rows", fixed = TRUE)
+
+  # "iqr" is already chosen, so nothing on the page changes: do not wait for it
+  app$set_inputs(`outliers-rules-test` = "iqr", wait_ = FALSE)
   app$set_inputs(`outliers-rules-var1` = "y")
   app$click("outliers-rules-add")
   app$wait_for_idle(duration = 1000)
   expect_match(flagged_counter(app), "Flagged: 2 / 50")
   shown <- outlier_plot(app)
   expect_equal(sort(unlist(shown$red)), c(150, 200))
-  expect_equal(shown$shapes, 2)   # the two IQR fences across y
+  # the upper IQR fence across y; the lower one is below every point, so not drawn
+  expect_equal(shown$shapes, 1)
+  expect_equal(app$get_js("document.getElementById('outliers-scatter-plot').data[3].marker.symbol"), "x")
 
   # a drag zooms; it never changes which points are flagged
   drag_box(app, unlist(point_position(app, 1, 1, "outliers-scatter-plot")),

@@ -1,7 +1,8 @@
 #' Scatter plot with marginal histograms
 #'
 #' Scatter plot of two columns with a histogram of each along the top and
-#' right edges. Selected rows are drawn in red on top, in a trace that is
+#' right edges. Selected rows are drawn as red crosses on top (a shape as
+#' well as a colour, for colour-blind users), in a trace that is
 #' always present (see `HIGHLIGHT_TRACE`) so it can be updated in place with
 #' `highlight_update()`. Every point, grey or red, carries its row id
 #' (`ROW_ID`) as `customdata`, so click and box/lasso events report which
@@ -37,7 +38,7 @@ make_marginal_scatter <- function(df, xvar, yvar, highlight_ids = NULL,
     data = hi,
     x = ~.data[[xvar]], y = ~.data[[yvar]],
     type = "scattergl", mode = "markers",
-    marker = list(size = 7, color = "red", opacity = 0.9),
+    marker = list(size = 9, color = "red", opacity = 0.9, symbol = "x"),
     customdata = ~.data[[ROW_ID]],
     inherit = FALSE, showlegend = FALSE
   )
@@ -87,25 +88,34 @@ make_marginal_scatter <- function(df, xvar, yvar, highlight_ids = NULL,
 #' band, the Mahalanobis ellipse. A guide for variables in the other order
 #' is drawn with its axes swapped; guides for other variables are left out.
 #'
+#' Guides are clipped to the plotted data (plus a small margin), because
+#' plotly widens the axes to fit every shape: a far-off cut-off would
+#' otherwise squash the points into a corner. Cut-offs beyond the data are
+#' not drawn; they flag nothing there anyway.
+#'
 #' @param guides A list of guides from `rule_guides()`.
 #' @param df The plotted data, for the extent of lines.
 #' @param xvar,yvar Plotted columns.
 #' @return A list of plotly shapes.
 #' @noRd
 guide_shapes <- function(guides, df, xvar, yvar) {
+  if (length(guides) == 0 || !all(c(xvar, yvar) %in% names(df))) return(list())
+  box <- list(x = padded_range(df[[xvar]]), y = padded_range(df[[yvar]]))
+  # an axis without numbers (e.g. text) cannot clip; its guides are drawn whole
+  inside <- function(v, r) if (anyNA(r)) rep(TRUE, length(v)) else v >= r[1] & v <= r[2]
   style <- list(color = GUIDE_COLOUR, width = 1.5, dash = "dash")
-  segment <- function(x0, y0, x1, y1, dash = "dash") {
-    list(type = "line", xref = "x", yref = "y2", x0 = x0, y0 = y0, x1 = x1, y1 = y1,
+  segment <- function(s, dash = "dash") {
+    list(type = "line", xref = "x", yref = "y2", x0 = s[1], y0 = s[2], x1 = s[3], y1 = s[4],
          line = utils::modifyList(style, list(dash = dash)))
   }
   shapes <- lapply(guides, function(g) {
     if (g$kind == "cutoffs") {
       c(
-        if (g$variable == xvar) lapply(g$values, function(v) {
+        if (g$variable == xvar) lapply(g$values[inside(g$values, box$x)], function(v) {
           list(type = "line", xref = "x", yref = "y2 domain", x0 = v, x1 = v, y0 = 0, y1 = 1,
                line = style)
         }),
-        if (g$variable == yvar) lapply(g$values, function(v) {
+        if (g$variable == yvar) lapply(g$values[inside(g$values, box$y)], function(v) {
           list(type = "line", xref = "x domain", yref = "y2", x0 = 0, x1 = 1, y0 = v, y1 = v,
                line = style)
         })
@@ -120,16 +130,56 @@ guide_shapes <- function(guides, df, xvar, yvar) {
                                both = c(-1, 1), high = 1, low = -1) * g$band)
         lapply(offsets, function(o) {
           p <- to_axes(ends, g$intercept + g$slope * ends + o)
-          segment(p$px[1], p$py[1], p$px[2], p$py[2], dash = if (o == 0) "solid" else "dash")
+          s <- clip_segment(p$px, p$py, box)
+          if (!is.null(s)) segment(s, dash = if (o == 0) "solid" else "dash")
         })
       } else {
         p <- to_axes(g$px, g$py)
-        path <- paste0("M ", paste(p$px, p$py, sep = ",", collapse = " L "), " Z")
+        # the outline is flattened against the plot's edges where it runs past them
+        px <- pmin(pmax(p$px, box$x[1]), box$x[2])
+        py <- pmin(pmax(p$py, box$y[1]), box$y[2])
+        path <- paste0("M ", paste(px, py, sep = ",", collapse = " L "), " Z")
         list(list(type = "path", xref = "x", yref = "y2", path = path, line = style))
       }
     }
   })
-  unlist(shapes, recursive = FALSE)
+  Filter(Negate(is.null), unlist(shapes, recursive = FALSE))
+}
+
+#' Range of a column widened by 5% on each side, or NA without values
+#' @noRd
+padded_range <- function(v) {
+  v <- suppressWarnings(as.numeric(v))
+  v <- v[is.finite(v)]
+  if (length(v) == 0) return(c(NA_real_, NA_real_))
+  r <- range(v)
+  pad <- if (diff(r) > 0) diff(r) * 0.05 else max(abs(r[1]) * 0.05, 1)
+  r + c(-pad, pad)
+}
+
+#' Clip a line segment to a box (Liang-Barsky)
+#'
+#' @param px,py The segment's two ends.
+#' @param box `list(x = range, y = range)`.
+#' @return `c(x0, y0, x1, y1)` of the part inside, or `NULL` if none is.
+#' @noRd
+clip_segment <- function(px, py, box) {
+  dx <- px[2] - px[1]
+  dy <- py[2] - py[1]
+  p <- c(-dx, dx, -dy, dy)
+  q <- c(px[1] - box$x[1], box$x[2] - px[1], py[1] - box$y[1], box$y[2] - py[1])
+  t0 <- 0
+  t1 <- 1
+  for (k in 1:4) {
+    if (p[k] == 0) {
+      if (q[k] < 0) return(NULL)
+    } else {
+      t <- q[k] / p[k]
+      if (p[k] < 0) t0 <- max(t0, t) else t1 <- min(t1, t)
+    }
+  }
+  if (t0 > t1) return(NULL)
+  c(px[1] + t0 * dx, py[1] + t0 * dy, px[1] + t1 * dx, py[1] + t1 * dy)
 }
 
 GUIDE_COLOUR <- "#d62728"

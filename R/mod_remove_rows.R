@@ -34,8 +34,11 @@ mod_remove_rows_ui <- function(id, remove_label = "Remove Selected Data from Ses
 #' @param data Reactive data frame (with `ROW_ID`), before removals.
 #' @param selection Shared selection from `new_selection()`.
 #' @param removals Shared removals from `new_removals()`.
+#' @param details Optional reactive data frame with a `ROW_ID` column and
+#'   more columns to show beside the removed rows, e.g. the round they were
+#'   removed in.
 #' @noRd
-mod_remove_rows_server <- function(id, data, selection, removals) {
+mod_remove_rows_server <- function(id, data, selection, removals, details = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -88,7 +91,13 @@ mod_remove_rows_server <- function(id, data, selection, removals) {
 
     removed_view <- shiny::reactive({
       shiny::req(data())
-      display_rows(selected_rows(data(), removals$removed()))
+      rows <- selected_rows(data(), removals$removed())
+      if (!is.null(details)) {
+        d <- details()
+        at <- match(rows[[ROW_ID]], d[[ROW_ID]])
+        for (col in setdiff(names(d), ROW_ID)) rows[[col]] <- d[[col]][at]
+      }
+      display_rows(rows)
     })
     output$removed_note <- shiny::renderUI({
       v <- removed_view()

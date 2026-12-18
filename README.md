@@ -13,7 +13,7 @@ Both share the Imputation and Statistics tabs, filtering, exports and sessions.
 ## Features
 
 - **Scatter plot with marginal histograms**: choose any two columns; points are drawn with WebGL, so larger datasets stay responsive.
-- **Point selection**: drag a box (or lasso) to select points; click a point to select it, or click a red point to deselect it. Click a histogram bar to select every point in it (click again to deselect). Switch to "Remove from selection" to make box and lasso deselect. Your zoom is kept while you select. A counter shows how much of the data is selected.
+- **Point selection**: drag a box (or lasso) to select points; click a point to select it, or click a selected point (a red cross) to deselect it. Click a histogram bar to select every point in it (click again to deselect). Switch to "Remove from selection" to make box and lasso deselect. Your zoom is kept while you select. A counter shows how much of the data is selected.
 - **Selected rows table**: the full rows of the current selection appear under the plot as you pick them.
 - **Compare**: view the plot without the selected points.
 - **Remove and restore**: hide the selected points from the session (plot, table, counter and exports), remove more as you go, undo the last removal, view what was removed, and bring it all back with "Restore Original Data".
@@ -21,7 +21,7 @@ Both share the Imputation and Statistics tabs, filtering, exports and sessions.
 - **Export to CSV**: save the selected rows to a folder you choose (or download them, when the app is hosted).
 - **Imputation tab**: fill in the removed rows' values for chosen variables, one method per variable (mean, median, grouped mean or median, most common value, linear regression, interpolation, carried values, random draw). Text, factor and date columns can be imputed too, by the methods that copy values. Changes can be undone. See how close each method comes to the removed values, view kept (grey) and imputed (blue) points with a hover box, and export the imputed data with flags marking imputed values.
 - **Statistics tab**: pick numeric columns and statistics (counts, mean, median, quartiles, spread, skewness, kurtosis, and outlier counts by three rules). A table shows each statistic for the full data (after filters), after the rows you removed on the Picker tab, and with imputed values, with the changes. Export the table to `cherry_picker_stats_list` in R, with an optional comment, or to CSV.
-- **Outlier rules** (Cherry Picker Stats): flag points with IQR fences, robust or plain z-scores, percentile trims, fixed bounds, the generalised ESD test, a Hampel filter, or, for x and y together, regression residuals and Mahalanobis distance. Flagged points turn red on a view-only plot that draws each rule's cut-offs. Combine rules by any or all; edit thresholds and watch the flags move; remove flagged points and the rules run again on what's left.
+- **Outlier rules** (Cherry Picker Stats): flag points with IQR fences, robust or plain z-scores, percentile trims, fixed bounds, the generalised ESD test, a Hampel filter, or, for x and y together, regression residuals and Mahalanobis distance. Flagged points become red crosses on a view-only plot that draws each rule's cut-offs. Combine rules by any or all; edit thresholds and watch the flags move; remove flagged points and the rules run again on what's left. The removed rows record which round and which rules removed them.
 - **Sessions**: save your filters, removed rows, imputations and outlier rules to a file, and load them later to carry on where you left off.
 - **File support**: upload `.csv` or `.parquet` files (Parquet needs the `arrow` package), or pass a data frame, tibble or tsibble from R.
 - **Filtering**: optional filters for every column (date and date-time ranges, numeric sliders, value lists, and a text search for columns with many values), with a "filter first?" prompt for large uploads. The dialog reopens with your current filters.
@@ -50,7 +50,8 @@ cherry_picker(mtcars)
 cherry_picker_stats(mtcars)
 
 # or start in upload mode, as used for hosted deployments
-run_app()
+run_app()                              # Cherry Picker (app.R)
+run_app(c("outliers", "impute", "stats"))  # Cherry Picker Stats (deploy/cherry_picker_stats/app.R)
 ```
 
 Every "Export to R" adds an element to `cherry_picker_output_list`:

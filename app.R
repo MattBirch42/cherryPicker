@@ -1,5 +1,6 @@
 # app.R: entry point for hosted deployments (shinyapps.io, Posit Connect).
-# Starts the Cherry Picker (Picker and Statistics tabs) in upload mode.
+# Starts the Cherry Picker (Picker, Imputation and Statistics tabs) in upload
+# mode. Cherry Picker Stats has its own entry point: deploy/cherry_picker_stats.
 library(cherryPicker)
 
 # arrow is optional for the package but needed to read Parquet uploads.

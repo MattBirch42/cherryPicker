@@ -24,7 +24,8 @@ mod_outlier_rules_ui <- function(id) {
     shiny::wellPanel(
       style = "padding: 10px;",
       shiny::uiOutput(ns("form_title")),
-      shiny::selectInput(ns("test"), "Test", choices = outlier_test_choices()),
+      shiny::selectizeInput(ns("test"), "Test", choices = outlier_test_choices(),
+                            options = list(render = I(test_tooltip_js()))),
       shiny::uiOutput(ns("description")),
       shiny::uiOutput(ns("form_vars")),
       shiny::uiOutput(ns("form_params")),
@@ -43,6 +44,30 @@ mod_outlier_rules_ui <- function(id) {
 #' @return A list of reactives: `flags` (the `flag_rules()` result) and
 #'   `guides` (every rule's `rule_guides()`).
 #' @noRd
+# how long typing must pause before an edited rule is applied
+EDIT_DELAY_MS <- 300
+
+#' JavaScript showing each test's description and caution when the mouse is
+#' over it in the test dropdown
+#' @noRd
+test_tooltip_js <- function() {
+  tips <- lapply(outlier_tests(), function(t) paste(c(t$description, t$caution), collapse = " "))
+  names(tips) <- vapply(outlier_tests(), `[[`, character(1), "id")
+  sprintf(
+    "{option: function(item, escape) {
+       var tips = %s;
+       return '<div title=\"' + escape(tips[item.value] || '') + '\">' + escape(item.label) + '</div>';
+     }}",
+    jsonlite::toJSON(tips, auto_unbox = TRUE)
+  )
+}
+
+# shown under the rules: flags are a prompt to look, not proof
+OUTLIER_CAUTION <- shiny::helpText(
+  "Every test flags some ordinary points by chance, more so in large data, and",
+  "each extra rule flags more. Look at flagged points before removing them."
+)
+
 mod_outlier_rules_server <- function(id, data, vars, rules, round = shiny::reactive(1)) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
@@ -74,7 +99,13 @@ mod_outlier_rules_server <- function(id, data, vars, rules, round = shiny::react
       if (is.null(editing())) shiny::strong("Add a rule")
       else shiny::strong(sprintf("Editing rule %d (changes apply as you make them)", editing()))
     })
-    output$description <- shiny::renderUI(shiny::helpText(test()$description))
+    output$description <- shiny::renderUI({
+      t <- test()
+      shiny::tagList(
+        shiny::helpText(t$description),
+        if (!is.null(t$caution)) shiny::helpText(class = "text-warning", t$caution)
+      )
+    })
 
     output$form_vars <- shiny::renderUI({
       t <- test()
@@ -147,7 +178,9 @@ mod_outlier_rules_server <- function(id, data, vars, rules, round = shiny::react
 
     output$form_error <- shiny::renderUI({
       d <- draft()
-      if (is.character(d)) shiny::p(class = "text-danger", d)
+      if (is.character(d)) return(shiny::p(class = "text-danger", d))
+      problem <- rule_warning(data(), d)
+      if (!is.null(problem)) shiny::p(class = "text-warning", problem)
     })
 
     output$form_buttons <- shiny::renderUI({
@@ -190,10 +223,13 @@ mod_outlier_rules_server <- function(id, data, vars, rules, round = shiny::react
       d <- draft()
       if (!is.null(s) && identical(d, s)) synced(TRUE)
     })
-    # while editing, apply the form to the rule as it changes
-    shiny::observeEvent(draft(), {
+    # While editing, apply the form to the rule as it changes, once typing
+    # pauses: every change reruns every rule and redraws the plot, so typing
+    # "3.5" should not do it three times.
+    settled <- shiny::debounce(draft, EDIT_DELAY_MS)
+    shiny::observeEvent(settled(), {
       i <- editing()
-      d <- draft()
+      d <- settled()
       if (is.null(i) || is.character(d) || !shiny::isolate(synced())) return()
       rules$replace(i, d)
     })
@@ -251,9 +287,13 @@ mod_outlier_rules_server <- function(id, data, vars, rules, round = shiny::react
           class = "cherry-rule",
           style = if (identical(editing(), i)) "font-weight: bold;",
           sprintf("%d. %s (%s) ", i, describe_rule(r[[i]]), rows_label(counts[i])),
-          link("edit", i, "edit"), " | ", link("remove", i, "remove")
+          link("edit", i, "edit"), " | ", link("remove", i, "remove"),
+          {
+            problem <- rule_warning(data(), r[[i]])
+            if (!is.null(problem)) shiny::div(class = "text-warning", style = "font-weight: normal;", problem)
+          }
         )
-      }))
+      }), OUTLIER_CAUTION)
     })
 
     list(flags = flags, guides = guides)

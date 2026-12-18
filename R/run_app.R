@@ -7,7 +7,8 @@
 #'
 #' @section Selecting points:
 #' Drag on the plot to box-select points (lasso is in the plot toolbar);
-#' click a point to select it, or click a red point to deselect it. Click a
+#' click a point to select it, or click a selected point (a red cross) to
+#' deselect it. Click a
 #' histogram bar to select all its points, and again to deselect them. Choose
 #' "Remove from selection" above the plot to make box and lasso deselect.
 #'
@@ -166,8 +167,12 @@ cherry_picker <- function(df, detect_dates = TRUE) {
 #'   (0.999) of a two-variable normal cloud.
 #'
 #' One-variable tests can flag both sides, high values only or low values
-#' only. A row is flagged when it breaks any rule, or, if chosen, every rule.
-#' Exports record the rules in their context, and saved sessions keep them.
+#' only. Flagged points are red crosses; cut-off lines are clipped to the
+#' plotted data, so a far-off threshold does not squash the plot. A row is
+#' flagged when it breaks any rule, or, if chosen, every rule.
+#' Exports record the rules in their `context`, with `removal_rounds`: each
+#' removed row's round and the rules that flagged it (also shown under "View
+#' removed rows"). Saved sessions keep the rules.
 #'
 #' @inheritParams cherry_picker
 #' @return A Shiny app object. It starts when printed.

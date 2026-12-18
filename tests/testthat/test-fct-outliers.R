@@ -119,7 +119,7 @@ test_that("rules describe themselves", {
   expect_equal(describe_rule(new_rule("residuals", c("x", "y"), side = "low")),
                "y on x: Regression residuals, z = 3, below only")
   expect_equal(describe_rule(new_rule("hampel", "x", order = "t")),
-               "x: Hampel filter, window = 5, t = 3, ordered by t")
+               "x: Hampel filter, window = 7, t = 3.5, ordered by t")
   expect_match(describe_rule(new_rule("esd", "x")), "max outliers = 10")
 })
 
@@ -176,17 +176,21 @@ test_that("guides draw cut-offs, the regression band and the ellipse", {
 })
 
 test_that("guide shapes follow the plotted axes", {
-  guides <- c(rule_guides(d, new_rule("iqr", "x")), rule_guides(d, new_rule("iqr", "y")),
-              rule_guides(d, new_rule("iqr", "t")))
+  # k = 0.5 keeps every fence inside the data, where it is drawn
+  half <- function(v) rule_guides(d, new_rule("iqr", v, list(k = 0.5)))
+  guides <- c(half("x"), half("y"), half("t"))
   shapes <- guide_shapes(guides, d, "x", "y")
   expect_length(shapes, 4)   # two lines each for x and y; t is not plotted
   expect_equal(shapes[[1]]$xref, "x")
   expect_equal(shapes[[3]]$yref, "y2")
 
   line <- rule_guides(d, new_rule("residuals", c("x", "y")))
-  expect_length(guide_shapes(line, d, "x", "y"), 3)
+  # the fitted line is drawn solid; its band runs past these data and is cut
+  expect_equal(guide_shapes(line, d, "x", "y")[[1]]$line$dash, "solid")
   swapped <- guide_shapes(line, d, "y", "x")
-  expect_equal(c(swapped[[1]]$y0, swapped[[1]]$y1), range(d$x))   # x is on the y axis
+  # x is on the y axis: the line starts at the lowest x, and is cut where it leaves the plot
+  expect_equal(swapped[[1]]$y0, min(d$x))
+  expect_lte(swapped[[1]]$y1, max(d$x))
   expect_length(guide_shapes(line, d, "x", "t"), 0)
 
   ellipse <- guide_shapes(rule_guides(d, new_rule("mahalanobis", c("x", "y"))), d, "x", "y")
@@ -195,10 +199,183 @@ test_that("guide shapes follow the plotted axes", {
 
 test_that("view-only plots cannot select", {
   p <- make_marginal_scatter(d, "x", "y", selectable = FALSE,
-                             shapes = guide_shapes(rule_guides(d, new_rule("iqr", "x")), d, "x", "y"))
+                             shapes = guide_shapes(rule_guides(d, new_rule("iqr", "x", list(k = 0.5))), d, "x", "y"))
   built <- plotly::plotly_build(p)$x
   expect_equal(built$layout$dragmode, "zoom")
   expect_length(built$layout$shapes, 2)
   expect_true(all(c("select2d", "lasso2d") %in% unlist(built$config$modeBarButtonsToRemove)))
   expect_equal(plotly::plotly_build(make_marginal_scatter(d, "x", "y"))$x$layout$dragmode, "select")
+})
+
+
+# ---- added in 0.7.1 ----
+
+# A direct version of Rosner's procedure, to check the fast one against
+naive_esd <- function(x, alpha, r, side = "both") {
+  flags <- rep(FALSE, length(x))
+  rest_at <- which(!is.na(x))
+  removed <- integer(0)
+  exceeds <- logical(0)
+  for (i in seq_len(min(r, length(rest_at) - 2))) {
+    rest <- x[rest_at]
+    m <- length(rest)
+    dev <- switch(side, both = abs(rest - mean(rest)), high = rest - mean(rest), low = mean(rest) - rest)
+    j <- which.max(dev)
+    t <- qt(if (side == "both") 1 - alpha / (2 * m) else 1 - alpha / m, m - 2)
+    exceeds[i] <- dev[j] / sd(rest) > (m - 1) * t / sqrt((m - 2 + t^2) * m)
+    removed[i] <- rest_at[j]
+    rest_at <- rest_at[-j]
+  }
+  k <- if (any(exceeds)) max(which(exceeds)) else 0
+  flags[removed[seq_len(k)]] <- TRUE
+  flags
+}
+
+test_that("the fast ESD test gives the same answer as Rosner's procedure", {
+  set.seed(11)
+  for (i in 1:20) {
+    x <- c(rnorm(80, sd = runif(1, 0.5, 3)), rnorm(sample(0:6, 1), mean = 8), rexp(5) * 6)
+    x[sample(length(x), 3)] <- NA
+    for (side in c("both", "high", "low")) {
+      expect_equal(esd_flags(x, 0.05, 15, side), naive_esd(x, 0.05, 15, side),
+                   label = paste("data set", i, side))
+    }
+  }
+  expect_false(any(esd_flags(rep(4, 20), 0.05, 5)))   # no spread
+})
+
+test_that("ESD stays fast when testing for thousands of outliers", {
+  skip_on_cran()
+  x <- c(rnorm(100000), rnorm(500, mean = 10))
+  took <- system.time(flags <- esd_flags(x, 0.05, 5000))[["elapsed"]]
+  expect_lt(took, 2)
+  expect_gte(sum(flags), 490)
+})
+
+test_that("the Hampel filter can be ordered by dates, and by a column with ties", {
+  x <- sin(seq(0, 6, length.out = 40))
+  x[20] <- 6
+  dates <- as.Date("2024-01-01") + 0:39
+  shuffle <- sample(40)
+  expect_equal(shuffle[hampel_flags(x[shuffle], dates[shuffle], 4, 3)], 20)
+  expect_equal(which(rule_flags(prepare_data(data.frame(x = x, when = dates)),
+                                new_rule("hampel", "x", order = "when"))), 20)
+  tied <- rep(1:20, each = 2)   # two rows per order value
+  expect_equal(which(hampel_flags(x, tied, 4, 3)), 20)
+})
+
+test_that("two-variable tests and their guides skip rows missing x or y", {
+  set.seed(5)
+  x <- c(rnorm(50), 1.5, NA, 2)
+  y <- c(x[1:50] + rnorm(50, sd = 0.1), -1.5, 3, NA)
+  dd <- prepare_data(data.frame(x = x, y = y))
+  for (test in c("residuals", "mahalanobis")) {
+    flags <- rule_flags(dd, new_rule(test, c("x", "y")))
+    expect_false(any(flags[52:53]), label = test)
+    expect_true(flags[51], label = test)
+    expect_length(guide_shapes(rule_guides(dd, new_rule(test, c("x", "y"))), dd, "x", "y"),
+                  if (test == "residuals") 3 else 1)
+  }
+})
+
+test_that("guides are clipped to the plotted data", {
+  dd <- prepare_data(data.frame(x = 1:100, y = (1:100) / 10))
+  box <- list(x = padded_range(dd$x), y = padded_range(dd$y))
+  expect_equal(box$x, c(1 - 4.95, 100 + 4.95))
+
+  # cut-offs beyond the data are not drawn
+  far <- rule_guides(dd, new_rule("bounds", "x", list(min = -1e6, max = 50)))
+  shapes <- guide_shapes(far, dd, "x", "y")
+  expect_length(shapes, 1)
+  expect_equal(shapes[[1]]$x0, 50)
+
+  within <- function(s) {
+    xs <- c(s$x0, s$x1); ys <- c(s$y0, s$y1)
+    all(xs >= box$x[1] - 1e-9 & xs <= box$x[2] + 1e-9 & ys >= box$y[1] - 1e-9 & ys <= box$y[2] + 1e-9)
+  }
+  # a regression band far wider than the data is cut at the edges, or left out
+  wide <- list(list(kind = "line", x = "x", y = "y", intercept = 0, slope = 0.1, band = 1000))
+  lines <- guide_shapes(wide, dd, "x", "y")
+  expect_length(lines, 1)   # only the fitted line itself is inside
+  expect_true(all(vapply(lines, within, logical(1))))
+  steep <- list(list(kind = "line", x = "x", y = "y", intercept = 0, slope = 5, band = 0))
+  expect_true(within(guide_shapes(steep, dd, "x", "y")[[1]]))
+
+  # an ellipse is flattened against the edges
+  big <- list(list(kind = "ellipse", x = "x", y = "y", px = c(-1e5, 1e5, 0), py = c(0, 0, 1e5)))
+  path <- guide_shapes(big, dd, "x", "y")[[1]]$path
+  numbers <- as.numeric(unlist(regmatches(path, gregexpr("-?[0-9.]+(e[+-]?[0-9]+)?", path))))
+  expect_true(all(abs(numbers) <= max(abs(unlist(box)))))
+
+  # an axis of text cannot clip: cut-offs on the other axis are still drawn
+  text_axis <- prepare_data(data.frame(x = 1:10, g = letters[1:10]))
+  expect_length(guide_shapes(rule_guides(text_axis, new_rule("iqr", "x", list(k = 0))), text_axis, "x", "g"), 2)
+})
+
+test_that("segments are clipped to a box", {
+  box <- list(x = c(0, 10), y = c(0, 10))
+  expect_equal(clip_segment(c(-10, 20), c(5, 5), box), c(0, 5, 10, 5))
+  expect_equal(clip_segment(c(2, 3), c(2, 3), box), c(2, 2, 3, 3))
+  expect_null(clip_segment(c(-5, 20), c(20, 30), box))
+  expect_equal(clip_segment(c(-10, 20), c(-10, 20), box), c(0, 0, 10, 10))
+})
+
+test_that("selected and flagged points are red crosses", {
+  built <- plotly::plotly_build(make_marginal_scatter(d, "x", "y", highlight_ids = 1:3))$x
+  marker <- built$data[[HIGHLIGHT_TRACE + 1]]$marker
+  expect_equal(marker$symbol, "x")
+  expect_equal(marker$color, "red")
+})
+
+test_that("removal records say the round and the rules that flagged each row", {
+  rules <- list(new_rule("iqr", "x"), new_rule("bounds", "x", list(min = 0, max = 1)))
+  rec <- flag_record(list(ids = c(4L, 9L), by = c("1", "1, 2")), rules, 2)
+  expect_equal(rec[[ROW_ID]], c(4L, 9L))
+  expect_equal(rec$Round, c(2L, 2L))
+  expect_equal(rec$`Flagged by`, c("x: IQR fences (Tukey), k = 1.5",
+                                   "x: IQR fences (Tukey), k = 1.5; x: Fixed bounds, min = 0, max = 1"))
+  expect_equal(nrow(flag_record(list(), list(), 1)), 0)
+})
+
+test_that("rules that silently flag everything or nothing are explained", {
+  counts <- prepare_data(data.frame(n = c(rep(0, 16), 2, 3, 8, 40), few = c(1:5, rep(NA, 15)),
+                                    same = 7))
+  expect_equal(rule_warning(counts, new_rule("iqr", "n")),
+               "80% of the n values are 0, so the IQR is 0 and every other value is flagged.")
+  expect_equal(sum(rule_flags(counts, new_rule("iqr", "n"))), 4)   # what the warning says
+  expect_equal(rule_warning(counts, new_rule("mad", "n")),
+               "80% of the n values are 0, so the MAD is 0 and this test flags nothing.")
+  expect_equal(rule_warning(counts, new_rule("zscore", "few")),
+               "With 5 few values, no z-score can exceed 3, so this test flags nothing.")
+  expect_null(rule_warning(counts, new_rule("zscore", "few", list(z = 1.5))))
+  expect_match(rule_warning(counts, new_rule("zscore", "same")), "no spread")
+  expect_match(rule_warning(counts, new_rule("residuals", c("same", "n"))), "need at least 3 rows")
+  expect_match(rule_warning(counts, new_rule("mahalanobis", c("n", "same"))), "need at least 3 rows")
+  expect_match(rule_warning(prepare_data(data.frame(x = c(1, 2, NA))), new_rule("esd", "x")),
+               "at least 3 values")
+  expect_null(rule_warning(d, new_rule("iqr", "x")))
+  expect_null(rule_warning(d, new_rule("percentile", "x")))
+  expect_null(rule_warning(d, new_rule("iqr", "zz")))
+})
+
+test_that("the z-score limit in small data is real", {
+  # the most extreme value possible: one value away from n - 1 equal ones
+  for (n in c(5, 10, 11)) {
+    x <- c(rep(0, n - 1), 1)
+    expect_equal(max(abs(x - mean(x)) / sd(x)), (n - 1) / sqrt(n))
+  }
+  expect_lt((10 - 1) / sqrt(10), 3)
+})
+
+test_that("every test except fixed bounds has a caution", {
+  for (t in outlier_tests()) {
+    if (t$id == "bounds") expect_null(t$caution) else expect_type(t$caution, "character")
+  }
+})
+
+test_that("the Hampel defaults do not flag plain noise", {
+  set.seed(8)
+  noise <- prepare_data(data.frame(t = 1:500, x = rnorm(500)))
+  flagged <- sum(rule_flags(noise, new_rule("hampel", "x", order = "t")))
+  expect_lte(flagged, 5)   # about 1%, against about 7% with 5 neighbours and 3
 })

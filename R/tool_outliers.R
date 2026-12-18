@@ -55,7 +55,24 @@ outliers_server <- function(id, data, options = app_options()) {
 
     mod_scatter_select_server("scatter", working, vars, selection, selectable = FALSE,
                               guides = rules$guides)
-    mod_remove_rows_server("remove", data$filtered, selection, data$removals)
+    # Which round each removed row went in, and the rules that flagged it,
+    # recorded as the remove button is pressed (before the removal: this
+    # observer runs first). Rows brought back by Undo or Restore drop out;
+    # a row removed again later keeps only its latest round.
+    history <- shiny::reactiveVal(flag_record(list(), list(), 1))
+    shiny::observeEvent(input[["remove-remove"]], {
+      f <- rules$flags()
+      f$ids <- intersect(f$ids, working()[[ROW_ID]])
+      history(rbind(history(), flag_record(f, data$outlier_rules$rules(), round())))
+    }, priority = 10)
+    shiny::observeEvent(data$raw(), history(flag_record(list(), list(), 1)))
+    removal_rounds <- shiny::reactive({
+      h <- history()
+      h <- h[h[[ROW_ID]] %in% data$removals$removed(), , drop = FALSE]
+      h[!duplicated(h[[ROW_ID]], fromLast = TRUE), , drop = FALSE]
+    })
+    mod_remove_rows_server("remove", data$filtered, selection, data$removals,
+                           details = removal_rounds)
 
     flagged <- shiny::reactive(selected_rows(working(), selection$ids()))
     # the table also says which rules flagged each row
@@ -74,7 +91,8 @@ outliers_server <- function(id, data, options = app_options()) {
           rows_removed = length(data$removals$removed())
         ),
         list(outlier_rules = vapply(data$outlier_rules$rules(), describe_rule, character(1)),
-             rules_combined = data$outlier_rules$combine())
+             rules_combined = data$outlier_rules$combine(),
+             removal_rounds = stats::setNames(removal_rounds(), c("row_id", "round", "flagged_by")))
       )
     })
 

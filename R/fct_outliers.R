@@ -82,29 +82,33 @@ test_param <- function(id, label, default, min = NA, max = NA, step = NA) {
 
 #' All outlier tests, in menu order
 #'
-#' @return A list of entries with `id`, `label`, `description`, `n_vars`
+#' @return A list of entries with `id`, `label`, `description`, `caution`
+#'   (what can mislead, shown when choosing the test), `n_vars`
 #'   (1, or 2 for tests of x and y together), `params`, `sided` (whether
 #'   the user chooses high, low or both sides), `needs_order` and `fun`.
 #' @noRd
 outlier_tests <- function() {
   test <- function(id, label, description, fun, params = list(), n_vars = 1,
-                   sided = TRUE, needs_order = FALSE) {
-    list(id = id, label = label, description = description, fun = fun, params = params,
-         n_vars = n_vars, sided = sided, needs_order = needs_order)
+                   sided = TRUE, needs_order = FALSE, caution = NULL) {
+    list(id = id, label = label, description = description, caution = caution, fun = fun,
+         params = params, n_vars = n_vars, sided = sided, needs_order = needs_order)
   }
   list(
     test("iqr", "IQR fences (Tukey)",
          "Values below Q1 - k x IQR or above Q3 + k x IQR. The boxplot rule; works on skewed data.",
          function(v, rule) outside_cutoffs(v[[1]], iqr_cutoffs(v[[1]], rule$params$k), rule$side),
-         params = list(test_param("k", "k (IQR multiplier)", 1.5, min = 0, step = 0.1))),
+         params = list(test_param("k", "k (IQR multiplier)", 1.5, min = 0, step = 0.1)),
+         caution = "If more than half the values are the same (counts, ratings, rounded data), the IQR is 0 and every other value is flagged."),
     test("mad", "Robust z-score (median/MAD)",
          "Values with |0.6745 x (x - median) / MAD| above the threshold. Not distorted by the outliers themselves.",
          function(v, rule) outside_cutoffs(v[[1]], mad_cutoffs(v[[1]], rule$params$z), rule$side),
-         params = list(test_param("z", "Threshold", 3.5, min = 0, step = 0.1))),
+         params = list(test_param("z", "Threshold", 3.5, min = 0, step = 0.1)),
+         caution = "If more than half the values are the same (counts, ratings, rounded data), the MAD is 0 and nothing is flagged."),
     test("zscore", "z-score",
-         "Values more than z standard deviations from the mean. Outliers inflate the spread, so they can hide themselves.",
+         "Values more than z standard deviations from the mean.",
          function(v, rule) outside_cutoffs(v[[1]], z_cutoffs(v[[1]], rule$params$z), rule$side),
-         params = list(test_param("z", "z", 3, min = 0, step = 0.1))),
+         params = list(test_param("z", "z", 3, min = 0, step = 0.1)),
+         caution = "Assumes roughly normal data. Outliers inflate the spread, so they can hide themselves, and in small data large z-scores are impossible (with 10 rows, none reaches 3)."),
     test("percentile", "Percentile trim",
          "Values below the lower or above the upper percentile.",
          function(v, rule) {
@@ -112,7 +116,8 @@ outlier_tests <- function() {
                            rule$side)
          },
          params = list(test_param("lower", "Lower percentile", 1, min = 0, max = 100, step = 0.5),
-                       test_param("upper", "Upper percentile", 99, min = 0, max = 100, step = 0.5))),
+                       test_param("upper", "Upper percentile", 99, min = 0, max = 100, step = 0.5)),
+         caution = "Always flags about this share of rows, whether they are outliers or not."),
     test("bounds", "Fixed bounds",
          "Values below the minimum or above the maximum you set, e.g. a known valid range.",
          function(v, rule) outside_cutoffs(v[[1]], c(rule$params$min, rule$params$max)),
@@ -122,25 +127,29 @@ outlier_tests <- function() {
          ),
          sided = FALSE),
     test("esd", "Generalised ESD (Rosner)",
-         "A statistical test for up to a set number of outliers. Assumes roughly normal data apart from the outliers.",
+         "A statistical test for up to a set number of outliers.",
          function(v, rule) esd_flags(v[[1]], rule$params$alpha, rule$params$max_outliers, rule$side),
          params = list(test_param("alpha", "Significance level", 0.05, min = 0.0001, max = 0.5, step = 0.01),
-                       test_param("max_outliers", "Most outliers to test for", 10, min = 1, step = 1))),
+                       test_param("max_outliers", "Most outliers to test for", 10, min = 1, step = 1)),
+         caution = "Assumes roughly normal data apart from the outliers: on skewed data it flags the long tail."),
     test("hampel", "Hampel filter",
          "For series: values far from the median of their neighbours, in the order of a column.",
          function(v, rule) hampel_flags(v[[1]], v$order, rule$params$window, rule$params$t, rule$side),
-         params = list(test_param("window", "Neighbours on each side", 5, min = 1, step = 1),
-                       test_param("t", "Threshold (robust SDs)", 3, min = 0, step = 0.1)),
-         needs_order = TRUE),
+         params = list(test_param("window", "Neighbours on each side", 7, min = 1, step = 1),
+                       test_param("t", "Threshold (robust SDs)", 3.5, min = 0, step = 0.1)),
+         needs_order = TRUE,
+         caution = "Small windows estimate the spread from few values, so they flag ordinary noise. If too many points are flagged, widen the window or raise the threshold."),
     test("residuals", "Regression residuals",
          "Points far from the line of y on x: standardised residuals beyond the threshold.",
          function(v, rule) residual_flags(v[[1]], v[[2]], rule$params$z, rule$side),
-         params = list(test_param("z", "Threshold", 3, min = 0, step = 0.1)), n_vars = 2),
+         params = list(test_param("z", "Threshold", 3, min = 0, step = 0.1)), n_vars = 2,
+         caution = "Assumes a straight-line relationship: on a curve it flags the ends of the curve."),
     test("mahalanobis", "Mahalanobis distance",
          "Points far from the centre of the x-y cloud, allowing for how x and y move together.",
          function(v, rule) mahalanobis_flags(v[[1]], v[[2]], rule$params$p),
          params = list(test_param("p", "Probability cut-off", 0.999, min = 0.5, max = 0.99999, step = 0.001)),
-         n_vars = 2, sided = FALSE)
+         n_vars = 2, sided = FALSE,
+         caution = "Assumes a roughly oval cloud, and the outliers themselves stretch it, which can hide them.")
   )
 }
 
@@ -163,36 +172,110 @@ outlier_test_choices <- function() {
   list(`One variable` = pick(1), `Two variables (x and y)` = pick(2))
 }
 
+#' Why a rule cannot work on these data, if it cannot
+#'
+#' Catches the cases where a test silently flags everything or nothing:
+#' a zero IQR or MAD (more than half the values the same), z-scores that
+#' cannot reach the threshold in small data, and too few rows or no spread.
+#'
+#' @return A sentence, or NULL when the rule can work.
+#' @noRd
+rule_warning <- function(data, rule) {
+  if (!all(c(rule$variables, rule$order) %in% names(data))) return(NULL)
+  v <- suppressWarnings(as.numeric(data[[rule$variables[1]]]))
+  v <- v[!is.na(v)]
+  name <- rule$variables[1]
+  n <- length(v)
+  most_common <- function() {
+    counts <- table(v)
+    list(value = format_value(as.numeric(names(counts)[which.max(counts)])),
+         share = sprintf("%.0f%%", 100 * max(counts) / n))
+  }
+  switch(
+    rule$test,
+    iqr = if (n > 0 && diff(stats::quantile(v, c(0.25, 0.75), names = FALSE)) == 0) {
+      m <- most_common()
+      sprintf("%s of the %s values are %s, so the IQR is 0 and every other value is flagged.",
+              m$share, name, m$value)
+    },
+    mad = if (n > 0 && is.null(mad_cutoffs(v, rule$params$z))) {
+      m <- most_common()
+      sprintf("%s of the %s values are %s, so the MAD is 0 and this test flags nothing.",
+              m$share, name, m$value)
+    },
+    zscore = if (n < 2 || stats::sd(v) == 0) {
+      sprintf("%s has no spread, so this test flags nothing.", name)
+    } else if ((n - 1) / sqrt(n) <= rule$params$z) {
+      # no value can be further than (n - 1) / sqrt(n) SDs from the mean
+      sprintf("With %d %s values, no z-score can exceed %s, so this test flags nothing.",
+              n, name, format_value(rule$params$z))
+    },
+    esd = if (n < 3) sprintf("%s needs at least 3 values; this test flags nothing.", name),
+    hampel = if (n < 3) sprintf("%s needs at least 3 values; this test flags nothing.", name),
+    residuals = ,
+    mahalanobis = {
+      y <- data[[rule$variables[2]]]
+      fit <- if (rule$test == "residuals") residual_fit(as.numeric(data[[name]]), as.numeric(y))
+             else mahalanobis_fit(as.numeric(data[[name]]), as.numeric(y), rule$params$p)
+      if (is.null(fit)) {
+        sprintf("%s and %s need at least 3 rows with both values, and some spread, for this test; it flags nothing.",
+                name, rule$variables[2])
+      }
+    },
+    NULL
+  )
+}
+
 #' Generalised ESD test (Rosner 1983)
 #'
 #' Tests for up to `max_outliers` outliers: repeatedly takes the value
 #' furthest from the mean, and flags the most extreme values up to the last
 #' one whose test statistic exceeds its critical value.
+#'
+#' The value furthest from the mean is always the smallest or the largest
+#' left, so the values are sorted once and running sums give each step's
+#' mean and standard deviation. That keeps the test fast even when testing
+#' for thousands of outliers.
 #' @noRd
 esd_flags <- function(x, alpha, max_outliers, side = "both") {
   flags <- rep(FALSE, length(x))
   ok <- which(!is.na(x))
-  rest <- as.numeric(x[ok])
-  rest_at <- ok
-  n <- length(rest)
+  n <- length(ok)
   r <- min(as.integer(max_outliers), n - 2)
-  if (r < 1) return(flags)
-  removed <- integer(0)
-  exceeds <- logical(0)
+  if (is.na(r) || r < 1) return(flags)
+  sorted <- order(as.numeric(x[ok]))
+  at <- ok[sorted]
+  # centred on the mean, so the running sums lose little precision
+  w <- as.numeric(x[at])
+  w <- w - mean(w)
+  s1 <- sum(w)
+  s2 <- sum(w^2)
+  # spread below this is rounding error: the values left are all equal
+  tiny <- 1e-12 * max(abs(w))
+  lo <- 1
+  hi <- n
+  removed <- integer(r)
+  exceeds <- logical(r)
   for (i in seq_len(r)) {
-    s <- stats::sd(rest)
-    if (!is.finite(s) || s == 0) break
-    deviation <- switch(side, both = abs(rest - mean(rest)), high = rest - mean(rest),
-                        low = mean(rest) - rest)
-    j <- which.max(deviation)
-    statistic <- deviation[j] / s
-    p <- if (side == "both") 1 - alpha / (2 * (n - i + 1)) else 1 - alpha / (n - i + 1)
-    t <- stats::qt(p, n - i - 1)
-    critical <- (n - i) * t / sqrt((n - i - 1 + t^2) * (n - i + 1))
-    exceeds[i] <- statistic > critical
-    removed[i] <- rest_at[j]
-    rest <- rest[-j]
-    rest_at <- rest_at[-j]
+    m <- n - i + 1
+    centre <- s1 / m
+    s <- sqrt(max(s2 - s1^2 / m, 0) / (m - 1))
+    if (!is.finite(s) || s <= tiny) {
+      length(removed) <- length(exceeds) <- i - 1
+      break
+    }
+    take_high <- switch(side, high = TRUE, low = FALSE,
+                        both = (w[hi] - centre) >= (centre - w[lo]))
+    j <- if (take_high) hi else lo
+    deviation <- if (take_high) w[hi] - centre else centre - w[lo]
+    p <- if (side == "both") 1 - alpha / (2 * m) else 1 - alpha / m
+    t <- stats::qt(p, m - 2)
+    critical <- (m - 1) * t / sqrt((m - 2 + t^2) * m)
+    exceeds[i] <- deviation / s > critical
+    removed[i] <- at[j]
+    s1 <- s1 - w[j]
+    s2 <- s2 - w[j]^2
+    if (take_high) hi <- hi - 1 else lo <- lo + 1
   }
   k <- if (any(exceeds)) max(which(exceeds)) else 0
   flags[removed[seq_len(k)]] <- TRUE
@@ -392,6 +475,25 @@ flag_rules <- function(data, rules, combine = c("any", "all")) {
   flagged <- if (combine == "any") rowSums(flags) > 0 else rowSums(flags) == ncol(flags)
   by <- apply(flags[flagged, , drop = FALSE], 1, function(row) paste(which(row), collapse = ", "))
   list(ids = data[[ROW_ID]][flagged], counts = colSums(flags), by = as.character(by))
+}
+
+#' Record of flagged rows, for the removal rounds
+#'
+#' @param flags A `flag_rules()` result (`ids` and `by`), or an empty list.
+#' @param rules The rules the flags came from.
+#' @param round The removal round.
+#' @return A data frame: `ROW_ID`, `Round` and `Flagged by` (the rules'
+#'   descriptions, so the record stays right after the rules change).
+#' @noRd
+flag_record <- function(flags, rules, round) {
+  ids <- as.integer(flags$ids)
+  descriptions <- vapply(rules, describe_rule, character(1))
+  by <- vapply(flags$by[seq_along(ids)], function(b) {
+    paste(descriptions[as.integer(strsplit(b, ", ", fixed = TRUE)[[1]])], collapse = "; ")
+  }, character(1), USE.NAMES = FALSE)
+  out <- data.frame(ids, rep(as.integer(round), length(ids)), by, stringsAsFactors = FALSE)
+  names(out) <- c(ROW_ID, "Round", "Flagged by")
+  out
 }
 
 # ---- guides to draw on the plot ----

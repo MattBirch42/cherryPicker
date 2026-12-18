@@ -1,3 +1,36 @@
+# cherryPicker 0.7.1
+
+## Improvements
+
+* Selected and flagged points are red crosses, not red dots, so they stand
+  out without relying on colour (both apps).
+* Outlier guides are clipped to the plotted data: a far-off cut-off, wide
+  regression band or large ellipse no longer squashes the points into a
+  corner.
+* The generalised ESD test is much faster: testing for 5,000 outliers in
+  100,000 rows takes about a tenth of a second.
+* Removed rows record their round and the rules that flagged them, in "View
+  removed rows" and in exports (`context$removal_rounds`).
+* The rules panel reminds you that every test flags some ordinary points
+  by chance.
+* `deploy/cherry_picker_stats/app.R` hosts Cherry Picker Stats.
+* Rules that cannot work on the data say why, in the rule list and in the
+  form before adding: a zero IQR (more than half the values the same, so
+  every other value is flagged), a zero MAD (nothing is flagged), z-scores
+  that cannot reach the threshold in small data, and too few rows.
+* Each test's description and caution (e.g. "percentile trim always flags
+  about this share of rows") show when hovering over it in the test
+  dropdown, and under the dropdown once chosen.
+* Edited thresholds apply once typing pauses, not on every keystroke.
+* Hampel filter defaults are now 7 neighbours each side and a threshold of
+  3.5: the old 5 and 3 flagged about 7% of plain noise.
+
+## Bug fixes
+
+* Uploading a new file while points were selected (or flagged) could stop
+  the app updating, because the plot briefly looked for the old file's
+  columns. In Cherry Picker Stats this also left a rule stuck in editing.
+
 # cherryPicker 0.7.0
 
 ## New app: `cherry_picker_stats()`
